@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>인쇄용 자작 달력 생성기</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+KR:wght@300;400;500;600;700;900&display=swap" rel="stylesheet" />
+
+  <!-- 동적 @page 인쇄 규칙을 주입하는 스타일 태그 -->
+  <style id="dynamic-page-style">
+    @page {
+      size: A4 landscape;
+      margin: 0;
+    }
+  </style>
+
+  <style>
+    :root {
+      --theme-color: #1f2937;
+      --theme-light: rgba(31, 41, 55, 0.06);
+      --theme-border: rgba(31, 41, 55, 0.22);
+      --holiday-red: #d93025;
+      --saturday-blue: #1a73e8;
+      --weekday-dark: #1f2937;
+
+      /* 정사각형 셀 크기 (용지 및 레이아웃 조합별로 JS/CSS에서 제어) */
+      --cell-size: 26.5mm;
+
+      /* 모눈(Graph Paper) 설정 */
+      --grid-gap: 5mm;
+      --grid-color: rgba(30, 41, 59, 0.27);
+
+      /* 메모(체크리스트 · 줄노트) 줄 간격 */
+      --memo-line-gap: 7mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #e5e7eb;
+      color: #1f2937;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ================= 용지 4종 물리적 규격 (인쇄 시 빈 페이지 방지 위해 높이 0.4mm 여유) ================= */
+    .paper-a4-landscape {
+      width: 297mm;
+      height: 209.6mm;
+      padding: 10mm;
+      --cell-size: 24mm;
+    }
+    .paper-a4-portrait {
+      width: 210mm;
+      height: 296.6mm;
+      padding: 10mm;
+      --cell-size: 26.5mm;
+    }
+    .paper-a5-landscape {
+      width: 210mm;
+      height: 147.6mm;
+      padding: 7mm;
+      --cell-size: 16.8mm;
+    }
+    .paper-a5-portrait {
+      width: 148mm;
+      height: 209.6mm;
+      padding: 7mm;
+      --cell-size: 18.6mm;
+    }
+
+    /* 탁상용 스프링(타공) 상단 여백 추가 모드 */
+    .paper-a4-landscape.has-binding-margin,
+    .paper-a4-portrait.has-binding-margin {
+      padding-top: 20mm;
+    }
+    .paper-a5-landscape.has-binding-margin,
+    .paper-a5-portrait.has-binding-margin {
+      padding-top: 15mm;
+    }
+
+    /* 상단 스프링 타공 가이드 오버레이 */
+    .binding-guide {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 14mm;
+      border-bottom: 1px dashed rgba(100, 116, 139, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      padding: 0 18mm;
+      pointer-events: none;
+      z-index: 5;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .is-a5 .binding-guide {
+      height: 10.5mm;
+      padding: 0 12mm;
+    }
+    .binding-hole {
+      width: 3.6mm;
+      height: 3.6mm;
+      border-radius: 9999px;
+      border: 1px dashed rgba(100, 116, 139, 0.55);
+      background-color: rgba(241, 245, 249, 0.7);
+    }
+    .is-a5 .binding-hole {
+      width: 2.8mm;
+      height: 2.8mm;
+    }
+
+    /* 달력 컬럼 래퍼: 헤더·미니달력·그리드·하단 포토/메모의 좌우 경계를 100% 일치시킴 */
+    .cal-column {
+      width: fit-content;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .cal-column-portrait {
+      width: fit-content;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    /* 화면 미리보기 래퍼 */
+    .page-preview-wrapper {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 24px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    /* 실제 인쇄될 달력 시트 */
+    .calendar-sheet {
+      background: #ffffff;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.08);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transform-origin: top center;
+      flex-shrink: 0;
+    }
+
+    /* ================= 1. 통합 달력 그리드 (굵은 외곽선 + 진한 내부선 + 0px 오차 정렬) ================= */
+    .calendar-grid-wrap {
+      width: fit-content;
+      flex-shrink: 0;
+      border: 2.2px solid #1e293b;
+      background-color: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, var(--cell-size));
+      width: calc(var(--cell-size) * 7);
+      background-color: var(--theme-light);
+      border-bottom: 1.5px solid #334155;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .cal-weekday-cell {
+      width: var(--cell-size);
+      text-align: center;
+      font-weight: 700;
+      font-size: 8.5pt;
+      padding: 4px 2px;
+      letter-spacing: 0.04em;
+      border-right: 1px solid #334155;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .cal-weekday-cell:last-child {
+      border-right: none;
+    }
+
+    .is-a5 .cal-weekday-cell {
+      font-size: 6.6pt;
+      padding: 2.5px 1px;
+    }
+
+    .cal-days {
+      display: grid;
+      grid-template-columns: repeat(7, var(--cell-size));
+      grid-auto-rows: var(--cell-size);
+      width: calc(var(--cell-size) * 7);
+    }
+
+    /* 엄격한 1:1 정사각형 날짜 칸 */
+    .day-cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      aspect-ratio: 1 / 1;
+      border-right: 1px solid #334155;
+      border-bottom: 1px solid #334155;
+      padding: 3.5px 4.5px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      background-color: #ffffff;
+      transition: background-color 0.15s ease;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .day-cell:nth-child(7n) {
+      border-right: none;
+    }
+    .day-cell:nth-last-child(-n+7) {
+      border-bottom: none;
+    }
+
+    .day-cell:hover {
+      background-color: #f8fafc;
+    }
+
+    .day-cell.empty-cell {
+      background-color: #fafafa;
+      cursor: default;
+    }
+    .day-cell.empty-cell:hover {
+      background-color: #fafafa;
+    }
+
+    .is-a5 .day-cell {
+      padding: 2px 3px;
+    }
+
+    /* ================= 직사각형(용지 꽉 차게) 날짜 그리드 모드 ================= */
+    .cell-mode-rect .landscape-body {
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+    }
+    .cell-mode-rect .cal-column {
+      width: auto;
+      flex: 1.65;
+      min-width: 0;
+      height: 100%;
+    }
+    .cell-mode-rect .cal-column.is-minimal-col {
+      width: 100%;
+      flex: 1;
+    }
+    .cell-mode-rect .cal-column-portrait {
+      width: 100%;
+      height: 100%;
+    }
+    .cell-mode-rect .calendar-grid-wrap {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .cell-mode-rect .cal-column-portrait.has-portrait-extra .calendar-grid-wrap {
+      flex: 2.1;
+    }
+    .cell-mode-rect .cal-weekdays {
+      width: 100%;
+      grid-template-columns: repeat(7, 1fr);
+      flex-shrink: 0;
+    }
+    .cell-mode-rect .cal-weekday-cell {
+      width: auto;
+    }
+    .cell-mode-rect .cal-days {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      grid-template-columns: repeat(7, 1fr);
+      grid-template-rows: repeat(var(--weeks-count, 5), minmax(0, 1fr));
+      grid-auto-rows: unset;
+    }
+    .cell-mode-rect .day-cell {
+      width: auto;
+      height: auto;
+      aspect-ratio: auto;
+      min-height: 0;
+    }
+
+    /* ================= 5. 모눈(Graph Paper) 가시성 완벽 구현 (::before 가상 요소) ================= */
+    .day-cell::before,
+    .memo-body::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* 실선 모눈 */
+    .grid-line .day-cell::before,
+    .grid-line .memo-body::before {
+      background-image:
+        linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+      background-size: var(--grid-gap) var(--grid-gap);
+      background-position: -0.5px -0.5px;
+    }
+
+    /* 도트 모눈 */
+    .grid-dot .day-cell::before,
+    .grid-dot .memo-body::before {
+      background-image: radial-gradient(circle, var(--grid-color) 1.2px, transparent 1.2px);
+      background-size: var(--grid-gap) var(--grid-gap);
+      background-position: 1.5px 1.5px;
+    }
+
+    /* 모눈 없음 */
+    .grid-none .day-cell::before,
+    .grid-none .memo-body::before {
+      background-image: none;
+    }
+
+    /* 날짜 숫자 및 일정은 모눈(z-index: 0) 위에 선명하게 표시 */
+    .day-top-row,
+    .events-list {
+      position: relative;
+      z-index: 1;
+    }
+
+    .day-top-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 2px;
+      margin-bottom: 2px;
+    }
+
+    .day-num {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      font-weight: 700;
+      font-size: 10.5pt;
+      line-height: 1.1;
+      color: var(--weekday-dark);
+    }
+    .is-a5 .day-num {
+      font-size: 8pt;
+    }
+
+    .day-num.is-sunday,
+    .day-num.is-holiday {
+      color: var(--holiday-red);
+    }
+    .day-num.is-saturday {
+      color: var(--saturday-blue);
+    }
+
+    .holiday-label {
+      font-size: 6.8pt;
+      font-weight: 600;
+      color: var(--holiday-red);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: right;
+      flex: 1;
+    }
+    .is-a5 .holiday-label {
+      font-size: 5.2pt;
+    }
+
+    .events-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .event-pill {
+      font-size: 7pt;
+      line-height: 1.2;
+      padding: 1px 3.5px;
+      border-radius: 2.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 500;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .is-a5 .event-pill {
+      font-size: 5.4pt;
+      padding: 0.5px 2px;
+    }
+
+    .event-red {
+      background-color: rgba(254, 242, 242, 0.94);
+      color: #d93025;
+      border-left: 2px solid #d93025;
+    }
+    .event-blue {
+      background-color: rgba(239, 246, 255, 0.94);
+      color: #1a73e8;
+      border-left: 2px solid #1a73e8;
+    }
+    .event-gray {
+      background-color: rgba(243, 244, 246, 0.94);
+      color: #374151;
+      border-left: 2px solid #6b7280;
+    }
+
+    /* 미니 달력 */
+    .mini-cal-box {
+      width: 28mm;
+      font-size: 5.4pt;
+      line-height: 1.22;
+    }
+    .is-a5 .mini-cal-box {
+      width: 20.5mm;
+      font-size: 4.2pt;
+      line-height: 1.18;
+    }
+    .mini-cal-title {
+      font-weight: 700;
+      color: var(--theme-color);
+      margin-bottom: 1.5px;
+      font-size: 6pt;
+      text-align: center;
+    }
+    .is-a5 .mini-cal-title {
+      font-size: 4.7pt;
+    }
+    .mini-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      gap: 0.5px;
+    }
+
+    /* 포토 영역 */
+    .photo-dropzone {
+      position: relative;
+      background-color: #f3f4f6;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+    .photo-dropzone:hover {
+      border-color: var(--theme-color);
+      background-color: #f8fafc;
+    }
+    .photo-dropzone.has-image {
+      border: none;
+      background-color: #111827;
+    }
+    .photo-dropzone img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-remove-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(0, 0, 0, 0.68);
+      color: #fff;
+      border: none;
+      border-radius: 9999px;
+      width: 24px;
+      height: 24px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .photo-dropzone:hover .photo-remove-btn {
+      opacity: 1;
+    }
+
+    /* 포토 위치/확대 미세 조정 툴바 (호버 시 표시, 인쇄 시 숨김) */
+    .photo-controls {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 4px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      z-index: 4;
+    }
+    .photo-dropzone:hover .photo-controls {
+      opacity: 1;
+    }
+    .photo-ctrl-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      padding: 2px 5px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: background-color 0.15s;
+    }
+    .photo-ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+    .photo-ctrl-btn.active {
+      background: #ffffff;
+      color: #0f172a;
+    }
+
+    /* 메모장 (모눈 / 체크리스트 / 목표+줄노트) */
+    .memo-panel {
+      display: flex;
+      flex-direction: column;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 6px 8px;
+      overflow: hidden;
+    }
+    .memo-panel-title {
+      font-size: 7.5pt;
+      font-weight: 700;
+      color: var(--theme-color);
+      border-bottom: 1px solid var(--theme-color);
+      padding-bottom: 2.5px;
+      margin-bottom: 4px;
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+    .is-a5 .memo-panel-title {
+      font-size: 6.2pt;
+    }
+    .memo-body {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 체크리스트 & 목표+줄노트 선택 시 모눈 배경 비활성화 */
+    .memo-style-checklist .memo-body::before,
+    .memo-style-goals-lined .memo-body::before {
+      background-image: none !important;
+    }
+
+    /* 체크리스트 스타일 */
+    .memo-checklist-list {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+    .memo-checklist-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: var(--memo-line-gap);
+      flex-shrink: 0;
+    }
+    .memo-checkbox {
+      width: 3.4mm;
+      height: 3.4mm;
+      border: 1px solid #64748b;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .is-a5 .memo-checkbox {
+      width: 2.6mm;
+      height: 2.6mm;
+    }
+    .memo-check-line {
+      flex: 1;
+      border-bottom: 1px solid #cbd5e1;
+      height: 60%;
+    }
+
+    /* 월간 목표 + 줄노트 스타일 */
+    .memo-goals-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      gap: 5px;
+    }
+    .memo-goals-box {
+      background-color: var(--theme-light);
+      border: 1px solid var(--theme-border);
+      border-radius: 4px;
+      padding: 4px 6px;
+      flex-shrink: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .memo-goals-header {
+      font-size: 6.5pt;
+      font-weight: 700;
+      color: var(--theme-color);
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+    }
+    .is-a5 .memo-goals-header {
+      font-size: 5.2pt;
+    }
+    .memo-goal-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: 5.5mm;
+    }
+    .is-a5 .memo-goal-row {
+      height: 4.2mm;
+    }
+    .memo-goal-num {
+      font-size: 6.5pt;
+      font-weight: 700;
+      color: var(--theme-color);
+      width: 10px;
+      flex-shrink: 0;
+    }
+    .is-a5 .memo-goal-num {
+      font-size: 5pt;
+      width: 8px;
+    }
+    .memo-goal-line {
+      flex: 1;
+      border-bottom: 1px dashed #94a3b8;
+      height: 65%;
+    }
+    .memo-lined-area {
+      flex: 1;
+      min-height: 0;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(var(--memo-line-gap) - 1px),
+        #cbd5e1 calc(var(--memo-line-gap) - 1px),
+        #cbd5e1 var(--memo-line-gap)
+      );
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* 표지(커버) 페이지 인라인 편집 */
+    .cover-editable {
+      outline: none;
+      border-radius: 6px;
+      padding: 4px 10px;
+      transition: background-color 0.15s;
+    }
+    .cover-editable:hover,
+    .cover-editable:focus {
+      background-color: rgba(0, 0, 0, 0.04);
+    }
+
+    /* 사이드바 커스텀 스크롤바 */
+    .sidebar-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .sidebar-scroll::-webkit-scrollbar-thumb {
+      background-color: #cbd5e1;
+      border-radius: 3px;
+    }
+
+    /* ================= 인쇄 전용 스타일 ================= */
+    @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        width: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #app-shell {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      #preview-area {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        width: 100% !important;
+        height: auto !important;
+      }
+
+      .page-preview-wrapper {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        width: auto !important;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .page-preview-wrapper:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .calendar-sheet {
+        box-shadow: none !important;
+        transform: none !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .photo-dropzone:not(.has-image) {
+        border: 1px solid #e5e7eb !important;
+        background-color: #fafafa !important;
+      }
+      .photo-placeholder-text,
+      .photo-remove-btn,
+      .photo-controls {
+        display: none !important;
+      }
+
+      .binding-guide-no-print {
+        display: none !important;
+      }
+
+      .day-cell:hover {
+        background-color: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <div id="app-shell" class="flex flex-col lg:flex-row min-h-screen">
+    <!-- ==================== 좌측 설정 패널 (인쇄 시 숨김) ==================== -->
+    <aside class="no-print w-full lg:w-[370px] xl:w-[390px] bg-white border-b lg:border-b-0 lg:border-r border-gray-200 flex-shrink-0 lg:h-screen lg:sticky lg:top-0 flex flex-col z-20 shadow-sm">
+      <!-- 패널 헤더 -->
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/80">
+        <div>
+          <h1 class="text-lg font-extrabold text-gray-900 tracking-tight">자작 달력 생성기</h1>
+          <p class="text-xs text-gray-500 mt-0.5">1년 치 12장 인쇄 · 정사각형 모눈 최적화</p>
+        </div>
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-900 text-white" id="badge-page-count">12장</span>
+      </div>
+
+      <!-- 설정 폼 영역 -->
+      <div class="p-5 space-y-5 overflow-y-auto sidebar-scroll flex-1">
+        <!-- 1. 연도 선택 -->
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">연도 설정</label>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-year-prev" class="px-3 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 font-bold text-gray-700 transition">−</button>
+            <input type="number" id="input-year" value="2027" min="1950" max="2100" class="w-full text-center font-bold text-base py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-800 focus:border-gray-800 outline-none" />
+            <button type="button" id="btn-year-next" class="px-3 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 font-bold text-gray-700 transition">+</button>
+          </div>
+          <p id="holiday-year-note" class="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2.5 py-1.5 mt-2">
+            ✓ 2027년 대한민국 공식 공휴일 및 대체공휴일 7일이 모두 반영되어 있습니다.
+          </p>
+        </div>
+
+        <!-- 2. 용지 규격 및 방향 (4종) -->
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">용지 규격 및 방향 (4종)</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-start gap-2 p-2.5 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50">
+              <input type="radio" name="paper" value="a4-landscape" checked class="accent-gray-900 mt-0.5" />
+              <div class="text-xs">
+                <div class="font-bold text-gray-900">A4 가로</div>
+                <div class="text-[10px] text-gray-500">297 × 210mm</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-2 p-2.5 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50">
+              <input type="radio" name="paper" value="a4-portrait" class="accent-gray-900 mt-0.5" />
+              <div class="text-xs">
+                <div class="font-bold text-gray-900">A4 세로</div>
+                <div class="text-[10px] text-gray-500">210 × 297mm</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-2 p-2.5 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50">
+              <input type="radio" name="paper" value="a5-landscape" class="accent-gray-900 mt-0.5" />
+              <div class="text-xs">
+                <div class="font-bold text-gray-900">A5 가로</div>
+                <div class="text-[10px] text-gray-500">210 × 148mm</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-2 p-2.5 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50">
+              <input type="radio" name="paper" value="a5-portrait" class="accent-gray-900 mt-0.5" />
+              <div class="text-xs">
+                <div class="font-bold text-gray-900">A5 세로</div>
+                <div class="text-[10px] text-gray-500">148 × 210mm</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. 레이아웃 스타일 -->
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">레이아웃 스타일</label>
+          <div id="layout-options-grid" class="grid grid-cols-2 gap-2">
+            <label id="layout-minimal-label" class="hidden text-center p-2 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
+              <input type="radio" name="layout" value="full" class="sr-only" />
+              <div class="text-xs font-bold">미니멀 기본</div>
+              <div class="text-[10px] opacity-75 mt-0.5">A5 전용</div>
+            </label>
+            <label class="text-center p-2 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
+              <input type="radio" name="layout" value="photo" class="sr-only" />
+              <div class="text-xs font-bold">포토 달력</div>
+              <div class="text-[10px] opacity-75 mt-0.5">월별 사진</div>
+            </label>
+            <label class="text-center p-2 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
+              <input type="radio" name="layout" value="memo" checked class="sr-only" />
+              <div class="text-xs font-bold">메모 결합</div>
+              <div class="text-[10px] opacity-75 mt-0.5">노트 영역</div>
+            </label>
+          </div>
+
+          <!-- 날짜 칸 비율 선택 (정사각형 vs 용지 꽉 차는 직사각형) -->
+          <div class="mt-2.5">
+            <div class="text-[11px] font-semibold text-gray-600 mb-1.5">날짜 칸 비율</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="text-center py-1.5 px-2 rounded-lg border border-gray-200 bg-white cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
+                <input type="radio" name="cellMode" value="square" checked class="sr-only" />
+                <div class="text-xs font-bold">정사각형 (1:1)</div>
+                <div class="text-[10px] opacity-75">고정 비율</div>
+              </label>
+              <label class="text-center py-1.5 px-2 rounded-lg border border-gray-200 bg-white cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
+                <input type="radio" name="cellMode" value="rect" class="sr-only" />
+                <div class="text-xs font-bold">직사각형 (꽉 차게)</div>
+                <div class="text-[10px] opacity-75">용지 최대 확장</div>
+              </label>
+            </div>
+          </div>
+
+          <!-- 메모 영역 스타일 선택 (메모 결합 선택 시 표시) -->
+          <div id="memo-style-section" class="mt-2.5 bg-gray-50 border border-gray-200 rounded-lg p-2.5 space-y-2.5">
+            <div>
+              <div class="text-[11px] font-semibold text-gray-600 mb-1.5">메모 영역 스타일</div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <label class="text-center py-1.5 px-1 rounded-md border border-gray-200 bg-white cursor-pointer text-[11px] font-semibold has-[:checked]:bg-gray-800 has-[:checked]:text-white has-[:checked]:border-gray-800 transition">
+                  <input type="radio" name="memoStyle" value="grid" checked class="sr-only" />
+                  모눈 노트
+                </label>
+                <label class="text-center py-1.5 px-1 rounded-md border border-gray-200 bg-white cursor-pointer text-[11px] font-semibold has-[:checked]:bg-gray-800 has-[:checked]:text-white has-[:checked]:border-gray-800 transition">
+                  <input type="radio" name="memoStyle" value="checklist" class="sr-only" />
+                  체크리스트
+                </label>
+                <label class="text-center py-1.5 px-1 rounded-md border border-gray-200 bg-white cursor-pointer text-[11px] font-semibold has-[:checked]:bg-gray-800 has-[:checked]:text-white has-[:checked]:border-gray-800 transition">
+                  <input type="radio" name="memoStyle" value="goals-lined" class="sr-only" />
+                  목표+줄노트
+                </label>
+              </div>
+            </div>
+
+            <!-- 줄 간격 조절 (체크리스트 / 목표+줄노트 선택 시 표시) -->
+            <div id="memo-line-gap-wrap" class="hidden pt-2 border-t border-gray-200">
+              <div class="flex items-center justify-between text-[11px] font-semibold text-gray-600 mb-1">
+                <span>줄 간격 (위·아래)</span>
+                <span id="memo-line-gap-label" class="text-gray-900 font-bold">7.0mm</span>
+              </div>
+              <input type="range" id="input-memo-line-gap" min="4" max="12" value="7" step="0.5" class="w-full accent-gray-900 cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-gray-400 mt-0.5">
+                <span>좁게 (4mm)</span>
+                <span>넓게 (12mm)</span>
+              </div>
+            </div>
+
+            <!-- 목표 영역 표시 여부 (목표+줄노트 선택 시 표시) -->
+            <label id="memo-goals-toggle-wrap" class="hidden flex items-center justify-between cursor-pointer pt-2 border-t border-gray-200">
+              <span class="text-xs font-medium text-gray-700">월간 목표(GOALS) 영역 표시</span>
+              <input type="checkbox" id="opt-memo-goals" checked class="w-4 h-4 accent-gray-900 rounded" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 4. 모눈(Graph Paper) 설정 -->
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-gray-800 uppercase tracking-wider">모눈(Graph) 설정</label>
+            <span class="text-[10px] font-medium text-gray-500">날짜 칸 + 메모 적용</span>
+          </div>
+
+          <!-- 모눈 종류 -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <label class="text-center py-1.5 rounded-lg border border-gray-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+              <input type="radio" name="gridStyle" value="line" checked class="sr-only" />
+              실선 모눈
+            </label>
+            <label class="text-center py-1.5 rounded-lg border border-gray-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+              <input type="radio" name="gridStyle" value="dot" class="sr-only" />
+              도트 모눈
+            </label>
+            <label class="text-center py-1.5 rounded-lg border border-gray-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+              <input type="radio" name="gridStyle" value="none" class="sr-only" />
+              없음
+            </label>
+          </div>
+
+          <!-- 모눈 간격 -->
+          <div>
+            <label class="block text-[11px] font-semibold text-gray-600 mb-1">모눈 간격</label>
+            <div class="grid grid-cols-4 rounded-lg border border-gray-200 bg-white overflow-hidden">
+              <label class="text-center py-1.5 text-[11px] font-semibold cursor-pointer has-[:checked]:bg-gray-800 has-[:checked]:text-white transition">
+                <input type="radio" name="gridGap" value="3" class="sr-only" />3mm
+              </label>
+              <label class="text-center py-1.5 text-[11px] font-semibold cursor-pointer has-[:checked]:bg-gray-800 has-[:checked]:text-white transition border-l border-gray-200">
+                <input type="radio" name="gridGap" value="4" class="sr-only" />4mm
+              </label>
+              <label class="text-center py-1.5 text-[11px] font-semibold cursor-pointer has-[:checked]:bg-gray-800 has-[:checked]:text-white transition border-l border-gray-200">
+                <input type="radio" name="gridGap" value="5" checked class="sr-only" />5mm
+              </label>
+              <label class="text-center py-1.5 text-[11px] font-semibold cursor-pointer has-[:checked]:bg-gray-800 has-[:checked]:text-white transition border-l border-gray-200">
+                <input type="radio" name="gridGap" value="6" class="sr-only" />6mm
+              </label>
+            </div>
+          </div>
+
+          <!-- 모눈 진하기 슬라이더 -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] font-semibold text-gray-600 mb-1">
+              <span>모눈 진하기</span>
+              <span id="grid-opacity-label" class="text-gray-900 font-bold">35%</span>
+            </div>
+            <input type="range" id="input-grid-opacity" min="10" max="100" value="35" step="5" class="w-full accent-gray-900 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-gray-400 mt-0.5">
+              <span>은근하게 (10%)</span>
+              <span>선명하게 (100%)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. 포인트 컬러 팔레트 -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">포인트 컬러 팔레트</label>
+            <span class="text-[11px] text-gray-400">자유 색상 선택</span>
+          </div>
+
+          <!-- 12개 감성 프리셋 스와치 -->
+          <div class="grid grid-cols-6 gap-2" id="theme-swatches">
+            <!-- JS 동적 렌더링 -->
+          </div>
+
+          <!-- 네이티브 컬러 피커 + HEX 코드 입력 -->
+          <div class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg p-2">
+            <input type="color" id="input-color-picker" value="#1f2937" class="w-8 h-8 rounded cursor-pointer border-0 bg-transparent p-0 flex-shrink-0" title="원하는 색상 선택" />
+            <div class="flex-1 flex items-center gap-1.5">
+              <span class="text-xs font-bold text-gray-400">HEX</span>
+              <input type="text" id="input-color-hex" value="#1F2937" maxlength="7" class="w-full text-xs font-mono font-bold uppercase py-1 px-2 border border-gray-300 rounded bg-white focus:border-gray-900 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. 시작 요일 & 표시 옵션 -->
+        <div class="space-y-3 pt-1 border-t border-gray-100">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">시작 요일</label>
+            <div class="flex rounded-lg border border-gray-200 overflow-hidden">
+              <label class="flex-1 text-center py-2 text-xs font-semibold cursor-pointer has-[:checked]:bg-gray-900 has-[:checked]:text-white transition">
+                <input type="radio" name="startDay" value="0" checked class="sr-only" />
+                일요일 시작
+              </label>
+              <label class="flex-1 text-center py-2 text-xs font-semibold cursor-pointer has-[:checked]:bg-gray-900 has-[:checked]:text-white transition border-l border-gray-200">
+                <input type="radio" name="startDay" value="1" class="sr-only" />
+                월요일 시작
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-gray-700">표지(커버) 페이지 포함</span>
+              <input type="checkbox" id="opt-cover" class="w-4 h-4 accent-gray-900 rounded" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-gray-700">이전달/다음달 미니 달력 표시</span>
+              <input type="checkbox" id="opt-mini" checked class="w-4 h-4 accent-gray-900 rounded" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-gray-700">대한민국 공휴일 표시</span>
+              <input type="checkbox" id="opt-holidays" checked class="w-4 h-4 accent-gray-900 rounded" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-gray-700">탁상용 스프링(타공) 상단 여백</span>
+              <input type="checkbox" id="opt-binding" class="w-4 h-4 accent-gray-900 rounded" />
+            </label>
+            <label id="opt-binding-print-wrap" class="hidden flex items-center justify-between cursor-pointer pl-3 border-l-2 border-gray-200">
+              <span class="text-xs text-gray-500">인쇄 시 타공 가이드선도 출력</span>
+              <input type="checkbox" id="opt-binding-print" class="w-3.5 h-3.5 accent-gray-900 rounded" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 7. 개인 기념일 / 일정 관리 -->
+        <div class="pt-3 border-t border-gray-100">
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">개인 기념일 · 일정</label>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btn-export-events" class="px-2 py-0.5 text-[11px] font-semibold rounded border border-gray-300 bg-white hover:bg-gray-100 text-gray-700 transition" title="등록된 기념일을 JSON 파일로 백업">백업</button>
+              <button type="button" id="btn-import-events" class="px-2 py-0.5 text-[11px] font-semibold rounded border border-gray-300 bg-white hover:bg-gray-100 text-gray-700 transition" title="백업된 JSON 파일 불러오기">불러오기</button>
+            </div>
+          </div>
+
+          <form id="sidebar-event-form" class="space-y-2 bg-gray-50 p-3 rounded-xl border border-gray-200">
+            <div class="grid grid-cols-2 gap-2">
+              <select id="ev-month" class="text-xs py-1.5 px-2 border border-gray-300 rounded-lg bg-white outline-none">
+                <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+                <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
+                <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+                <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+              </select>
+              <select id="ev-day" class="text-xs py-1.5 px-2 border border-gray-300 rounded-lg bg-white outline-none"></select>
+            </div>
+            <input type="text" id="ev-text" placeholder="예: 엄마 생신, 결혼기념일" maxlength="20" class="w-full text-xs py-1.5 px-2.5 border border-gray-300 rounded-lg bg-white outline-none focus:border-gray-800" required />
+            <div class="flex items-center justify-between gap-2">
+              <select id="ev-color" class="text-xs py-1.5 px-2 border border-gray-300 rounded-lg bg-white outline-none flex-1">
+                <option value="red">🔴 공휴일/기념일 (빨강)</option>
+                <option value="blue">🔵 중요 일정 (파랑)</option>
+                <option value="gray">⚪ 일반 메모 (회색)</option>
+              </select>
+              <button type="submit" class="px-3 py-1.5 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-lg transition">추가</button>
+            </div>
+          </form>
+
+          <!-- 등록된 개인 일정 목록 -->
+          <div id="custom-events-list" class="mt-2.5 space-y-1.5 max-h-40 overflow-y-auto">
+            <!-- JS 동적 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 인쇄 버튼 및 안내 -->
+      <div class="p-4 border-t border-gray-200 bg-gray-50">
+        <button type="button" id="btn-print" class="w-full py-3 px-4 bg-gray-900 hover:bg-black text-white font-bold text-sm rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
+          </svg>
+          인쇄 / PDF 저장
+        </button>
+        <div class="mt-2 text-[11px] text-gray-500 leading-relaxed bg-white border border-gray-200 rounded-lg p-2">
+          <strong class="text-gray-700">💡 인쇄 팁:</strong> 인쇄 창에서 <strong>[여백: 없음]</strong> 및 <strong>[배경 그래픽: 켜기]</strong>를 선택하면 모눈과 색상이 그대로 출력됩니다.
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== 우측 WYSIWYG 미리보기 영역 ==================== -->
+    <main id="preview-area" class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-auto">
+      <!-- 상단 안내 및 줌 컨트롤 바 (인쇄 시 숨김) -->
+      <div class="no-print max-w-5xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3 bg-white/90 backdrop-blur border border-gray-200 rounded-xl px-4 py-2.5 text-xs text-gray-600 shadow-sm sticky top-0 z-10">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="preview-spec-badge" class="font-bold text-gray-800">A4 가로 (297×210mm) · 12페이지</span>
+        </div>
+
+        <!-- 줌 컨트롤 -->
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-zoom-out" class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 font-bold text-gray-700 flex items-center justify-center" title="축소">−</button>
+          <span id="zoom-level-badge" class="min-w-[46px] text-center font-mono font-bold text-gray-800">자동</span>
+          <button type="button" id="btn-zoom-in" class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 font-bold text-gray-700 flex items-center justify-center" title="확대">+</button>
+          <button type="button" id="btn-zoom-fit" class="px-2.5 h-7 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 font-semibold text-gray-700 text-[11px] ml-1">화면 맞춤</button>
+        </div>
+      </div>
+
+      <!-- 달력 페이지들이 렌더링되는 컨테이너 -->
+      <div id="calendar-pages-container" class="flex flex-col items-center"></div>
+    </main>
+  </div>
+
+  <!-- ==================== 날짜 클릭 시 열리는 일정 편집 모달 (인쇄 시 숨김) ==================== -->
+  <div id="day-modal" class="no-print fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+        <h3 id="modal-date-title" class="font-bold text-gray-900 text-base">2027년 1월 1일</h3>
+        <button type="button" id="modal-close-btn" class="text-gray-400 hover:text-gray-700 text-xl leading-none px-1">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <div class="text-xs font-bold text-gray-500 mb-2">등록된 기념일 / 메모</div>
+          <div id="modal-existing-events" class="space-y-1.5"></div>
+        </div>
+
+        <form id="modal-event-form" class="space-y-3 pt-3 border-t border-gray-100">
+          <div class="text-xs font-bold text-gray-700">새 일정 추가</div>
+          <input type="text" id="modal-ev-text" placeholder="기념일 또는 메모 입력" maxlength="20" class="w-full text-sm py-2 px-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-800 outline-none" required />
+          <div class="flex items-center gap-2">
+            <select id="modal-ev-color" class="text-sm py-2 px-2.5 border border-gray-300 rounded-lg bg-white flex-1 outline-none">
+              <option value="red">🔴 공휴일/기념일 (빨강)</option>
+              <option value="blue">🔵 중요 일정 (파랑)</option>
+              <option value="gray">⚪ 일반 메모 (회색)</option>
+            </select>
+            <button type="submit" class="px-4 py-2 bg-gray-900 hover:bg-black text-white text-sm font-semibold rounded-lg transition">저장</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 숨겨진 파일 업로드 인풋 (포토 달력용 & 기념일 JSON 불러오기용) -->
+  <input type="file" id="hidden-photo-input" accept="image/*" class="hidden" />
+  <input type="file" id="hidden-json-input" accept=".json,application/json" class="hidden" />
+
+  <!-- 인라인 토스트 알림 (인쇄 시 숨김) -->
+  <div id="app-toast" class="no-print fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold text-white bg-gray-900 transition-opacity duration-200"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. 데이터 및 상태 정의
+     * =========================================================================
+     */
+    const STORAGE_KEY = 'printable_calendar_state_v2';
+
+    // 2027년 대한민국 공식 공휴일 및 대체공휴일 7일 (MM-DD 키)
+    const HOLIDAYS_2027 = {
+      '01-01': '신정',
+      '02-06': '설날 연휴',
+      '02-07': '설날',
+      '02-08': '설날 연휴',
+      '02-09': '대체공휴일(설날)',
+      '03-01': '삼일절',
+      '05-01': '노동절',
+      '05-03': '대체공휴일(노동절)',
+      '05-05': '어린이날',
+      '05-13': '부처님오신날',
+      '06-06': '현충일',
+      '07-17': '제헌절',
+      '07-19': '대체공휴일(제헌절)',
+      '08-15': '광복절',
+      '08-16': '대체공휴일(광복절)',
+      '09-14': '추석 연휴',
+      '09-15': '추석',
+      '09-16': '추석 연휴',
+      '10-03': '개천절',
+      '10-04': '대체공휴일(개천절)',
+      '10-09': '한글날',
+      '10-11': '대체공휴일(한글날)',
+      '12-25': '성탄절',
+      '12-27': '대체공휴일(성탄절)'
+    };
+
+    // 다른 연도 선택 시 자동 적용되는 양력 고정 공휴일
+    const FIXED_SOLAR_HOLIDAYS = {
+      '01-01': '신정',
+      '03-01': '삼일절',
+      '05-01': '노동절',
+      '05-05': '어린이날',
+      '06-06': '현충일',
+      '07-17': '제헌절',
+      '08-15': '광복절',
+      '10-03': '개천절',
+      '10-09': '한글날',
+      '12-25': '성탄절'
+    };
+
+    const MONTH_NAMES_EN = [
+      'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
+      'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'
+    ];
+
+    // 12개 감성 포인트 컬러 프리셋
+    const COLOR_PRESETS = [
+      { name: '차콜 블랙', hex: '#1f2937' },
+      { name: '딥 네이비', hex: '#1e3a5f' },
+      { name: '슬레이트 블루', hex: '#3b5998' },
+      { name: '포레스트 그린', hex: '#1e4620' },
+      { name: '세이지 그린', hex: '#4a6b5d' },
+      { name: '올리브 카키', hex: '#5c6638' },
+      { name: '웜 브라운', hex: '#6d4c41' },
+      { name: '테라코타', hex: '#a84a32' },
+      { name: '버건디 와인', hex: '#7c2438' },
+      { name: '더스티 로즈', hex: '#9e5a63' },
+      { name: '플럼 퍼플', hex: '#5b3a70' },
+      { name: '머스타드 옐로우', hex: '#b07d18' }
+    ];
+
+    // 용지 4종 스펙
+    const PAPER_SPECS = {
+      'a4-landscape': { cssPage: 'A4 landscape', widthMm: 297, heightMm: 209.6, label: 'A4 가로 (297×210mm)', isLandscape: true,  isA5: false },
+      'a4-portrait':  { cssPage: 'A4 portrait',  widthMm: 210, heightMm: 296.6, label: 'A4 세로 (210×297mm)', isLandscape: false, isA5: false },
+      'a5-landscape': { cssPage: 'A5 landscape', widthMm: 210, heightMm: 147.6, label: 'A5 가로 (210×148mm)', isLandscape: true,  isA5: true  },
+      'a5-portrait':  { cssPage: 'A5 portrait',  widthMm: 148, heightMm: 209.6, label: 'A5 세로 (148×210mm)', isLandscape: false, isA5: true  }
+    };
+
+    // 앱 전역 상태
+    const state = {
+      year: 2027,
+      paper: 'a4-landscape',
+      layout: 'memo',       // A4: 'photo' | 'memo', A5: 'full' | 'photo' | 'memo'
+      cellMode: 'square',   // 'square' (1:1 정사각형) | 'rect' (용지 꽉 차는 직사각형)
+      memoStyle: 'grid',    // 'grid' | 'checklist' | 'goals-lined'
+      memoLineGap: 7,       // 4 ~ 12 (mm), 체크리스트·줄노트 줄 간격
+      showMemoGoals: true,  // 목표+줄노트 상단 MONTHLY GOALS 표시 여부
+      gridStyle: 'line',    // 'line' | 'dot' | 'none'
+      gridGap: 5,           // 3 | 4 | 5 | 6 (mm)
+      gridOpacity: 35,      // 10 ~ 100 (%)
+      themeColor: '#1f2937',
+      startDay: 0,          // 0: 일요일, 1: 월요일
+      includeCover: false,
+      showMiniCal: true,
+      showHolidays: true,
+      bindingMargin: false,
+      printBindingGuide: false,
+      coverTitle: 'MY CALENDAR',
+      coverSubtitle: '나만의 1년 기록',
+      customEvents: {},     // { 'MM-DD': [ { id, text, color } ] }
+      monthPhotos: {},      // { 1: 'data:image/...', ... } (메모리 보관)
+      monthPhotoSettings: {} // { 1: { pos: 'center', zoom: 100 }, ... }
+    };
+
+    let activePhotoMonth = null;
+    let activeModalKey = null;
+    let manualZoom = null; // null이면 화면 자동 맞춤, 숫자면 수동 배율 (예: 0.8, 1.0)
+    let toastTimer = null;
+
+    /**
+     * =========================================================================
+     * 2. 로컬 저장소 & 유틸리티 함수
+     * =========================================================================
+     */
+    const pad2 = (n) => String(n).padStart(2, '0');
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('app-toast');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.className = `no-print fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold text-white transition-opacity duration-200 ${isError ? 'bg-red-600' : 'bg-gray-900'}`;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function saveState() {
+      try {
+        const toSave = { ...state, monthPhotos: {} }; // 이미지는 용량 초과 방지를 위해 제외
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      } catch (e) {
+        // 스토리지 사용 불가 환경 무시
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          Object.assign(state, parsed, { monthPhotos: {} });
+        }
+      } catch (e) {
+        // 파싱 오류 시 기본 상태 유지
+      }
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return `rgba(31, 41, 55, ${alpha})`;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function getHolidaysForYear(year) {
+      if (!state.showHolidays) return {};
+      return year === 2027 ? HOLIDAYS_2027 : FIXED_SOLAR_HOLIDAYS;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function updateDynamicPageStyle() {
+      const spec = PAPER_SPECS[state.paper];
+      const styleTag = document.getElementById('dynamic-page-style');
+      styleTag.textContent = `@page { size: ${spec.cssPage}; margin: 0; }`;
+    }
+
+    function applyCssVariables() {
+      const root = document.documentElement;
+      root.style.setProperty('--theme-color', state.themeColor);
+      root.style.setProperty('--theme-light', hexToRgba(state.themeColor, 0.07));
+      root.style.setProperty('--theme-border', hexToRgba(state.themeColor, 0.25));
+      root.style.setProperty('--grid-gap', `${state.gridGap}mm`);
+      root.style.setProperty('--memo-line-gap', `${state.memoLineGap}mm`);
+
+      // 슬라이더 10~100% -> alpha 0.08 ~ 0.75 선형 매핑 (은근함부터 선명함까지 확실히 표현)
+      const ratio = Math.max(0, Math.min(1, (state.gridOpacity - 10) / 90));
+      const alpha = (0.08 + ratio * 0.67).toFixed(3);
+      root.style.setProperty('--grid-color', `rgba(30, 41, 59, ${alpha})`);
+    }
+
+    /**
+     * =========================================================================
+     * 3. 미니 달력 & 표지(커버) HTML 생성
+     * =========================================================================
+     */
+    function buildMiniCalendarHTML(targetYear, targetMonthIndex) {
+      const d = new Date(targetYear, targetMonthIndex, 1);
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      const firstDow = d.getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const offset = (firstDow - state.startDay + 7) % 7;
+
+      const dayHeaders = state.startDay === 0
+        ? ['일', '월', '화', '수', '목', '금', '토']
+        : ['월', '화', '수', '목', '금', '토', '일'];
+
+      let cells = dayHeaders.map((label, idx) => {
+        const isSun = (state.startDay === 0 && idx === 0) || (state.startDay === 1 && idx === 6);
+        const isSat = (state.startDay === 0 && idx === 6) || (state.startDay === 1 && idx === 5);
+        const colorStyle = isSun ? 'color:#d93025;' : isSat ? 'color:#1a73e8;' : 'color:#6b7280;';
+        return `<div style="font-weight:700; ${colorStyle}">${label}</div>`;
+      }).join('');
+
+      for (let i = 0; i < offset; i++) {
+        cells += `<div></div>`;
+      }
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dow = new Date(y, m, day).getDay();
+        const colorStyle = dow === 0 ? 'color:#d93025;' : dow === 6 ? 'color:#1a73e8;' : 'color:#374151;';
+        cells += `<div style="${colorStyle}">${day}</div>`;
+      }
+
+      return `
+        <div class="mini-cal-box">
+          <div class="mini-cal-title">${y}.${pad2(m + 1)}</div>
+          <div class="mini-cal-grid">${cells}</div>
+        </div>
+      `;
+    }
+
+    function buildBindingGuideHTML(spec) {
+      if (!state.bindingMargin) return '';
+      const holeCount = spec.isLandscape ? (spec.isA5 ? 10 : 14) : (spec.isA5 ? 7 : 10);
+      const holes = Array.from({ length: holeCount }, () => '<span class="binding-hole"></span>').join('');
+      const printClass = state.printBindingGuide ? '' : 'binding-guide-no-print';
+      return `<div class="binding-guide ${printClass}" title="탁상용 스프링 타공 여백 가이드">${holes}</div>`;
+    }
+
+    function buildCoverPageHTML() {
+      const spec = PAPER_SPECS[state.paper];
+      const paperClass = `paper-${state.paper} ${spec.isA5 ? 'is-a5' : ''} ${state.bindingMargin ? 'has-binding-margin' : ''}`;
+      const gridClass = `grid-${state.gridStyle}`;
+
+      return `
+        <div class="page-preview-wrapper">
+          <section class="calendar-sheet ${paperClass} ${gridClass} justify-between items-center text-center">
+            ${buildBindingGuideHTML(spec)}
+            <div class="w-full flex justify-between items-center text-[10pt] font-semibold tracking-widest uppercase" style="color: var(--theme-color); opacity: 0.65;">
+              <span>EDITION ${state.year}</span>
+              <span>12 MONTHS</span>
+            </div>
+
+            <div class="flex flex-col items-center justify-center my-auto px-6">
+              <div class="w-16 h-1.5 rounded-full mb-6" style="background-color: var(--theme-color);"></div>
+              <div class="font-black tracking-tight leading-none" style="font-family: 'Inter', sans-serif; font-size: ${spec.isA5 ? '58pt' : '84pt'}; color: var(--theme-color);">
+                ${state.year}
+              </div>
+              <div contenteditable="true" data-cover-field="title" class="cover-editable font-extrabold tracking-[0.22em] uppercase mt-4" style="font-size: ${spec.isA5 ? '14pt' : '20pt'}; color: var(--theme-color);">
+                ${escapeHtml(state.coverTitle)}
+              </div>
+              <div contenteditable="true" data-cover-field="subtitle" class="cover-editable font-medium text-gray-500 mt-2" style="font-size: ${spec.isA5 ? '9.5pt' : '12.5pt'};">
+                ${escapeHtml(state.coverSubtitle)}
+              </div>
+            </div>
+
+            <div class="w-full pt-4 border-t border-gray-200 flex justify-between items-center text-[8pt] text-gray-400">
+              <span>JAN — DEC ${state.year}</span>
+              <span class="no-print text-[10px]">표지 제목·부제목을 클릭해 직접 수정할 수 있습니다</span>
+              <span>HANDMADE CALENDAR</span>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * 4. 월별 달력 페이지 생성 (1월~12월) — 정사각형 1:1 & 경계 완벽 정렬
+     * =========================================================================
+     */
+    function buildMonthPageHTML(monthIndex, holidaysMap) {
+      const year = state.year;
+      const monthNum = monthIndex + 1;
+      const firstDow = new Date(year, monthIndex, 1).getDay();
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const offset = (firstDow - state.startDay + 7) % 7;
+      const totalCells = offset + daysInMonth;
+      const weeksCount = Math.ceil(totalCells / 7); // 4, 5, 또는 6주
+      const gridCellsTotal = weeksCount * 7;
+
+      const spec = PAPER_SPECS[state.paper];
+      const isMinimal = state.layout === 'full' && spec.isA5;
+      const cellModeClass = `cell-mode-${state.cellMode || 'square'}`;
+      const sheetClasses = `calendar-sheet paper-${state.paper} ${spec.isA5 ? 'is-a5' : ''} ${state.bindingMargin ? 'has-binding-margin' : ''} grid-${state.gridStyle} ${cellModeClass}`;
+      const bindingGuideHTML = buildBindingGuideHTML(spec);
+
+      // 요일 헤더
+      const weekdays = state.startDay === 0
+        ? [
+            { label: 'SUN', kr: '일', type: 'sun' },
+            { label: 'MON', kr: '월', type: 'day' },
+            { label: 'TUE', kr: '화', type: 'day' },
+            { label: 'WED', kr: '수', type: 'day' },
+            { label: 'THU', kr: '목', type: 'day' },
+            { label: 'FRI', kr: '금', type: 'day' },
+            { label: 'SAT', kr: '토', type: 'sat' }
+          ]
+        : [
+            { label: 'MON', kr: '월', type: 'day' },
+            { label: 'TUE', kr: '화', type: 'day' },
+            { label: 'WED', kr: '수', type: 'day' },
+            { label: 'THU', kr: '목', type: 'day' },
+            { label: 'FRI', kr: '금', type: 'day' },
+            { label: 'SAT', kr: '토', type: 'sat' },
+            { label: 'SUN', kr: '일', type: 'sun' }
+          ];
+
+      const weekdayHeaderHTML = weekdays.map(w => {
+        const colorStyle = w.type === 'sun'
+          ? 'color: var(--holiday-red);'
+          : w.type === 'sat'
+            ? 'color: var(--saturday-blue);'
+            : 'color: var(--theme-color);';
+        return `<div class="cal-weekday-cell" style="${colorStyle}">${w.label} <span class="font-normal opacity-75">${w.kr}</span></div>`;
+      }).join('');
+
+      // 날짜 셀 생성 (엄격한 1:1 정사각형)
+      let daysCellsHTML = '';
+      for (let i = 0; i < gridCellsTotal; i++) {
+        const dayNum = i - offset + 1;
+        if (dayNum < 1 || dayNum > daysInMonth) {
+          daysCellsHTML += `<div class="day-cell empty-cell"></div>`;
+          continue;
+        }
+
+        const dateKey = `${pad2(monthNum)}-${pad2(dayNum)}`;
+        const dow = new Date(year, monthIndex, dayNum).getDay();
+        const holidayName = holidaysMap[dateKey];
+        const customList = state.customEvents[dateKey] || [];
+
+        let numClass = 'day-num';
+        if (holidayName || dow === 0) numClass += ' is-holiday';
+        else if (dow === 6) numClass += ' is-saturday';
+
+        const eventsHTML = customList.map(ev => {
+          const pillClass = ev.color === 'red' ? 'event-red' : ev.color === 'blue' ? 'event-blue' : 'event-gray';
+          return `<div class="event-pill ${pillClass}" title="${escapeHtml(ev.text)}">${escapeHtml(ev.text)}</div>`;
+        }).join('');
+
+        daysCellsHTML += `
+          <div class="day-cell" data-date-key="${dateKey}" title="${year}년 ${monthNum}월 ${dayNum}일 (클릭하여 일정 추가)">
+            <div class="day-top-row">
+              <span class="${numClass}">${dayNum}</span>
+              ${holidayName ? `<span class="holiday-label" title="${escapeHtml(holidayName)}">${escapeHtml(holidayName)}</span>` : ''}
+            </div>
+            <div class="events-list">${eventsHTML}</div>
+          </div>
+        `;
+      }
+
+      // 요일 헤더와 날짜 그리드를 하나의 외곽 테두리 컨테이너로 통합
+      const unifiedGridHTML = `
+        <div class="calendar-grid-wrap" style="--weeks-count: ${weeksCount};">
+          <div class="cal-weekdays">${weekdayHeaderHTML}</div>
+          <div class="cal-days">${daysCellsHTML}</div>
+        </div>
+      `;
+
+      // 포토 박스 (위치: 상단/중앙/하단 및 확대/축소 미세 조정 지원)
+      const photoUrl = state.monthPhotos[monthNum];
+      const photoCfg = state.monthPhotoSettings[monthNum] || { pos: 'center', zoom: 100 };
+      const originY = photoCfg.pos === 'top' ? 'top' : photoCfg.pos === 'bottom' ? 'bottom' : 'center';
+      const imgStyle = `object-position: center ${originY}; transform: scale(${photoCfg.zoom / 100}); transform-origin: center ${originY};`;
+
+      const buildPhotoBox = (extraClasses) => `
+        <div class="photo-dropzone ${photoUrl ? 'has-image' : ''} ${extraClasses}" data-photo-month="${monthNum}" title="클릭하여 ${monthNum}월 사진 업로드">
+          ${photoUrl
+            ? `<img src="${photoUrl}" alt="${monthNum}월 사진" style="${imgStyle}" />
+               <button type="button" class="photo-remove-btn no-print" data-remove-photo="${monthNum}" title="사진 삭제">&times;</button>
+               <div class="photo-controls no-print" data-photo-ctrl-bar="1">
+                 <div class="flex items-center gap-1">
+                   <button type="button" class="photo-ctrl-btn ${photoCfg.pos === 'top' ? 'active' : ''}" data-photo-pos="top" data-month="${monthNum}">상단</button>
+                   <button type="button" class="photo-ctrl-btn ${photoCfg.pos === 'center' ? 'active' : ''}" data-photo-pos="center" data-month="${monthNum}">중앙</button>
+                   <button type="button" class="photo-ctrl-btn ${photoCfg.pos === 'bottom' ? 'active' : ''}" data-photo-pos="bottom" data-month="${monthNum}">하단</button>
+                 </div>
+                 <div class="flex items-center gap-1">
+                   <button type="button" class="photo-ctrl-btn" data-photo-zoom="out" data-month="${monthNum}" title="축소">−</button>
+                   <span class="text-[10px] font-mono min-w-[30px] text-center">${photoCfg.zoom}%</span>
+                   <button type="button" class="photo-ctrl-btn" data-photo-zoom="in" data-month="${monthNum}" title="확대">+</button>
+                 </div>
+               </div>`
+            : `<div class="photo-placeholder-text text-center p-3 text-gray-400">
+                 <svg class="w-6 h-6 mx-auto mb-1 opacity-60" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z"/>
+                 </svg>
+                 <div class="text-xs font-semibold text-gray-500">${monthNum}월 사진</div>
+                 <div class="text-[10px] text-gray-400">클릭해서 업로드</div>
+               </div>`
+          }
+        </div>
+      `;
+
+      // 메모 패널 (모눈 노트 / 체크리스트 / 월간 목표+줄노트)
+      const buildMemoBox = (extraClasses) => {
+        if (state.memoStyle === 'checklist') {
+          const rowCount = 48; // 최소 4mm 간격에서도 A4 전체 높이를 채우도록 넉넉히 생성
+          const rowsHTML = Array.from({ length: rowCount }, () => `
+            <div class="memo-checklist-row">
+              <span class="memo-checkbox"></span>
+              <span class="memo-check-line"></span>
+            </div>
+          `).join('');
+          return `
+            <div class="memo-panel memo-style-checklist ${extraClasses}">
+              <div class="memo-panel-title">TO-DO CHECKLIST</div>
+              <div class="memo-body">
+                <div class="memo-checklist-list">${rowsHTML}</div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (state.memoStyle === 'goals-lined') {
+          const goalsBoxHTML = state.showMemoGoals
+            ? `<div class="memo-goals-box">
+                 <div class="memo-goals-header">MONTHLY GOALS</div>
+                 <div class="memo-goal-row"><span class="memo-goal-num">1.</span><span class="memo-goal-line"></span></div>
+                 <div class="memo-goal-row"><span class="memo-goal-num">2.</span><span class="memo-goal-line"></span></div>
+                 <div class="memo-goal-row"><span class="memo-goal-num">3.</span><span class="memo-goal-line"></span></div>
+               </div>`
+            : '';
+          const panelTitle = state.showMemoGoals ? 'GOALS &amp; NOTES' : 'LINED NOTES';
+          return `
+            <div class="memo-panel memo-style-goals-lined ${extraClasses}">
+              <div class="memo-panel-title">${panelTitle}</div>
+              <div class="memo-body">
+                <div class="memo-goals-wrap">
+                  ${goalsBoxHTML}
+                  <div class="memo-lined-area"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="memo-panel memo-style-grid ${extraClasses}">
+            <div class="memo-panel-title">MEMO &amp; NOTES</div>
+            <div class="memo-body"></div>
+          </div>
+        `;
+      };
+
+      // 미니 달력
+      const miniCalHTML = state.showMiniCal
+        ? `<div class="flex items-start ${spec.isA5 ? 'gap-1.5' : 'gap-2.5'} flex-shrink-0">
+             ${buildMiniCalendarHTML(year, monthIndex - 1)}
+             ${buildMiniCalendarHTML(year, monthIndex + 1)}
+           </div>`
+        : '';
+
+      // 공통 상단 월 헤더 (좌측 월 타이틀 + 우측 이전/다음달 미니달력, 달력 폭과 100% 정렬)
+      const monthHeaderHTML = `
+        <header class="w-full flex items-end justify-between ${spec.isA5 ? 'mb-2' : 'mb-3'} flex-shrink-0">
+          <div class="flex items-baseline ${spec.isA5 ? 'gap-1.5' : 'gap-2.5'} min-w-0">
+            <span class="font-black leading-none tracking-tight" style="font-family: 'Inter', sans-serif; font-size: ${spec.isA5 ? '22pt' : '34pt'}; color: var(--theme-color);">${pad2(monthNum)}</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-bold tracking-widest uppercase leading-tight truncate" style="font-size: ${spec.isA5 ? '7.2pt' : '10.5pt'}; color: var(--theme-color);">${MONTH_NAMES_EN[monthIndex]}</span>
+              <span class="font-medium text-gray-500 leading-tight" style="font-size: ${spec.isA5 ? '6.2pt' : '8.5pt'};">${year}년 ${monthNum}월</span>
+            </div>
+          </div>
+          ${miniCalHTML}
+        </header>
+      `;
+
+      // ================= 가로 용지 (A4 가로 / A5 가로) =================
+      if (spec.isLandscape) {
+        let rightPanelHTML = '';
+        if (state.layout === 'photo') {
+          rightPanelHTML = buildPhotoBox('flex-1 min-w-0 h-full');
+        } else if (state.layout === 'memo') {
+          rightPanelHTML = buildMemoBox('flex-1 min-w-0 h-full');
+        }
+
+        // A5 가로 미니멀 기본 선택 시 달력 컬럼을 페이지 중앙에 배치
+        if (isMinimal) {
+          return `
+            <div class="page-preview-wrapper">
+              <section class="${sheetClasses} items-center justify-center">
+                ${bindingGuideHTML}
+                <div class="cal-column is-minimal-col">
+                  ${monthHeaderHTML}
+                  ${unifiedGridHTML}
+                </div>
+              </section>
+            </div>
+          `;
+        }
+
+        // A4 가로 & A5 가로 (포토 / 메모): 좌측 달력 컬럼 + 우측 대형 포토/메모 패널
+        return `
+          <div class="page-preview-wrapper">
+            <section class="${sheetClasses}">
+              ${bindingGuideHTML}
+              <div class="landscape-body flex flex-row ${spec.isA5 ? 'gap-3.5' : 'gap-5'} w-full items-stretch ${state.cellMode === 'rect' ? '' : 'my-auto'}">
+                <!-- 좌측: 월 헤더(상단 미니달력 포함) + 정사각형/직사각형 달력 (좌우 경계 100% 일치) -->
+                <div class="cal-column">
+                  ${monthHeaderHTML}
+                  ${unifiedGridHTML}
+                </div>
+                <!-- 우측: 남은 가로폭과 좌측 컬럼 전체 높이를 채우는 대형 포토/메모 -->
+                ${rightPanelHTML}
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      // ================= 세로 용지 (A4 세로 / A5 세로) =================
+      let portraitExtraHTML = '';
+      if (state.layout === 'photo') {
+        portraitExtraHTML = buildPhotoBox(`w-full flex-1 min-h-0 ${spec.isA5 ? 'mt-2.5' : 'mt-3.5'}`);
+      } else if (state.layout === 'memo') {
+        portraitExtraHTML = buildMemoBox(`w-full flex-1 min-h-0 ${spec.isA5 ? 'mt-2.5' : 'mt-3.5'}`);
+      }
+
+      return `
+        <div class="page-preview-wrapper">
+          <section class="${sheetClasses}">
+            ${bindingGuideHTML}
+            <div class="cal-column-portrait ${isMinimal ? 'justify-center' : 'has-portrait-extra'}">
+              ${monthHeaderHTML}
+              ${unifiedGridHTML}
+              ${portraitExtraHTML}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * 5. 전체 미리보기 렌더링 & 줌 스케일링
+     * =========================================================================
+     */
+    function renderAllPages() {
+      applyCssVariables();
+      updateDynamicPageStyle();
+
+      const container = document.getElementById('calendar-pages-container');
+      const holidaysMap = getHolidaysForYear(state.year);
+
+      let html = '';
+      if (state.includeCover) {
+        html += buildCoverPageHTML();
+      }
+      for (let m = 0; m < 12; m++) {
+        html += buildMonthPageHTML(m, holidaysMap);
+      }
+      container.innerHTML = html;
+
+      // 배지 업데이트
+      const totalPages = state.includeCover ? 13 : 12;
+      document.getElementById('badge-page-count').textContent = `${totalPages}장`;
+      document.getElementById('preview-spec-badge').textContent = `${PAPER_SPECS[state.paper].label} · ${totalPages}페이지`;
+
+      // 연도 공휴일 안내 문구
+      const noteEl = document.getElementById('holiday-year-note');
+      if (state.year === 2027) {
+        noteEl.className = 'text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2.5 py-1.5 mt-2';
+        noteEl.textContent = '✓ 2027년 대한민국 공식 공휴일 및 대체공휴일 7일이 모두 반영되어 있습니다.';
+      } else {
+        noteEl.className = 'text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5 mt-2';
+        noteEl.textContent = `ℹ ${state.year}년은 양력 고정 공휴일이 자동 표시됩니다. (음력·대체공휴일은 기념일에서 추가 가능)`;
+      }
+
+      updatePreviewScale();
+      saveState();
+    }
+
+    function updatePreviewScale() {
+      const previewArea = document.getElementById('preview-area');
+      if (!previewArea) return;
+
+      const availableWidth = previewArea.clientWidth - 40;
+      const spec = PAPER_SPECS[state.paper];
+      const MM_TO_PX = 3.7795275591;
+      const pageWidthPx = spec.widthMm * MM_TO_PX;
+      const pageHeightPx = spec.heightMm * MM_TO_PX;
+
+      const autoScale = Math.min(1, Math.max(0.28, availableWidth / pageWidthPx));
+      const scale = manualZoom !== null ? manualZoom : autoScale;
+
+      document.getElementById('zoom-level-badge').textContent =
+        manualZoom === null ? `${Math.round(scale * 100)}%` : `${Math.round(scale * 100)}%`;
+
+      document.querySelectorAll('.page-preview-wrapper').forEach(wrapper => {
+        const sheet = wrapper.querySelector('.calendar-sheet');
+        if (!sheet) return;
+        sheet.style.transform = `scale(${scale})`;
+        wrapper.style.height = `${pageHeightPx * scale}px`;
+        wrapper.style.width = `${pageWidthPx * scale}px`;
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 6. 컬러 팔레트 & 사이드바 UI 동기화
+     * =========================================================================
+     */
+    function renderColorSwatches() {
+      const container = document.getElementById('theme-swatches');
+      container.innerHTML = COLOR_PRESETS.map(c => {
+        const isSelected = state.themeColor.toLowerCase() === c.hex.toLowerCase();
+        return `
+          <button
+            type="button"
+            data-color-hex="${c.hex}"
+            title="${c.name} (${c.hex})"
+            class="w-full aspect-square rounded-lg border-2 transition transform hover:scale-105 ${isSelected ? 'border-gray-900 ring-2 ring-gray-900/30 scale-105' : 'border-transparent'}"
+            style="background-color: ${c.hex};"
+          ></button>
+        `;
+      }).join('');
+    }
+
+    function setThemeColor(hex) {
+      state.themeColor = hex.toLowerCase();
+      document.getElementById('input-color-picker').value = state.themeColor;
+      document.getElementById('input-color-hex').value = state.themeColor.toUpperCase();
+      renderColorSwatches();
+      applyCssVariables();
+      saveState();
+    }
+
+    function updateLayoutOptionsVisibility() {
+      const isA5 = PAPER_SPECS[state.paper].isA5;
+      const minimalLabel = document.getElementById('layout-minimal-label');
+      const grid = document.getElementById('layout-options-grid');
+
+      if (isA5) {
+        minimalLabel.classList.remove('hidden');
+        grid.classList.remove('grid-cols-2');
+        grid.classList.add('grid-cols-3');
+      } else {
+        minimalLabel.classList.add('hidden');
+        grid.classList.remove('grid-cols-3');
+        grid.classList.add('grid-cols-2');
+        if (state.layout === 'full') {
+          state.layout = 'memo';
+        }
+      }
+
+      const layoutRadio = document.querySelector(`input[name="layout"][value="${state.layout}"]`);
+      if (layoutRadio) layoutRadio.checked = true;
+
+      const memoSection = document.getElementById('memo-style-section');
+      if (memoSection) {
+        memoSection.classList.toggle('hidden', state.layout !== 'memo');
+      }
+
+      const lineGapWrap = document.getElementById('memo-line-gap-wrap');
+      if (lineGapWrap) {
+        const showLineGap = state.memoStyle === 'checklist' || state.memoStyle === 'goals-lined';
+        lineGapWrap.classList.toggle('hidden', !showLineGap);
+      }
+
+      const goalsToggleWrap = document.getElementById('memo-goals-toggle-wrap');
+      if (goalsToggleWrap) {
+        goalsToggleWrap.classList.toggle('hidden', state.memoStyle !== 'goals-lined');
+      }
+    }
+
+    function syncSidebarControlsFromState() {
+      document.getElementById('input-year').value = state.year;
+
+      const paperRadio = document.querySelector(`input[name="paper"][value="${state.paper}"]`);
+      if (paperRadio) paperRadio.checked = true;
+
+      updateLayoutOptionsVisibility();
+
+      const cellModeRadio = document.querySelector(`input[name="cellMode"][value="${state.cellMode || 'square'}"]`);
+      if (cellModeRadio) cellModeRadio.checked = true;
+
+      const memoStyleRadio = document.querySelector(`input[name="memoStyle"][value="${state.memoStyle}"]`);
+      if (memoStyleRadio) memoStyleRadio.checked = true;
+
+      const lineGapVal = Number(state.memoLineGap) || 7;
+      document.getElementById('input-memo-line-gap').value = lineGapVal;
+      document.getElementById('memo-line-gap-label').textContent = `${lineGapVal.toFixed(1)}mm`;
+      document.getElementById('opt-memo-goals').checked = state.showMemoGoals !== false;
+
+      const gridStyleRadio = document.querySelector(`input[name="gridStyle"][value="${state.gridStyle}"]`);
+      if (gridStyleRadio) gridStyleRadio.checked = true;
+
+      const gridGapRadio = document.querySelector(`input[name="gridGap"][value="${state.gridGap}"]`);
+      if (gridGapRadio) gridGapRadio.checked = true;
+
+      document.getElementById('input-grid-opacity').value = state.gridOpacity;
+      document.getElementById('grid-opacity-label').textContent = `${state.gridOpacity}%`;
+
+      document.getElementById('input-color-picker').value = state.themeColor;
+      document.getElementById('input-color-hex').value = state.themeColor.toUpperCase();
+      renderColorSwatches();
+
+      const startDayRadio = document.querySelector(`input[name="startDay"][value="${state.startDay}"]`);
+      if (startDayRadio) startDayRadio.checked = true;
+
+      document.getElementById('opt-cover').checked = state.includeCover;
+      document.getElementById('opt-mini').checked = state.showMiniCal;
+      document.getElementById('opt-holidays').checked = state.showHolidays;
+      document.getElementById('opt-binding').checked = state.bindingMargin;
+      document.getElementById('opt-binding-print').checked = state.printBindingGuide;
+      document.getElementById('opt-binding-print-wrap').classList.toggle('hidden', !state.bindingMargin);
+    }
+
+    /**
+     * =========================================================================
+     * 7. 개인 기념일 관리 (사이드바 & 모달 & JSON 백업/불러오기)
+     * =========================================================================
+     */
+    function exportCustomEventsJSON() {
+      try {
+        const payload = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          customEvents: state.customEvents
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `calendar-events-${state.year}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('개인 기념일을 JSON 파일로 저장했습니다.');
+      } catch (err) {
+        showToast('파일 백업 중 오류가 발생했습니다.', true);
+      }
+    }
+
+    function importCustomEventsJSON(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const importedMap = parsed && typeof parsed.customEvents === 'object' ? parsed.customEvents : parsed;
+          if (!importedMap || typeof importedMap !== 'object' || Array.isArray(importedMap)) {
+            throw new Error('Invalid JSON structure');
+          }
+
+          let addedCount = 0;
+          Object.keys(importedMap).forEach((key) => {
+            if (!/^\d{2}-\d{2}$/.test(key) || !Array.isArray(importedMap[key])) return;
+            if (!state.customEvents[key]) state.customEvents[key] = [];
+
+            importedMap[key].forEach((item) => {
+              if (!item || typeof item.text !== 'string' || !item.text.trim()) return;
+              const cleanText = item.text.trim().slice(0, 20);
+              const color = ['red', 'blue', 'gray'].includes(item.color) ? item.color : 'red';
+              const isDup = state.customEvents[key].some(
+                (existing) => existing.text === cleanText && existing.color === color
+              );
+              if (!isDup) {
+                state.customEvents[key].push({
+                  id: Date.now() + Math.random().toString(36).slice(2, 6),
+                  text: cleanText,
+                  color
+                });
+                addedCount++;
+              }
+            });
+          });
+
+          renderSidebarEventsList();
+          renderAllPages();
+          showToast(addedCount > 0 ? `기념일 ${addedCount}건을 불러왔습니다.` : '새로 추가할 기념일이 없습니다.');
+        } catch (err) {
+          showToast('올바른 기념일 JSON 파일이 아닙니다.', true);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function renderSidebarEventsList() {
+      const listEl = document.getElementById('custom-events-list');
+      const keys = Object.keys(state.customEvents).sort();
+      const allItems = [];
+
+      keys.forEach(key => {
+        state.customEvents[key].forEach(ev => {
+          allItems.push({ key, ...ev });
+        });
+      });
+
+      if (allItems.length === 0) {
+        listEl.innerHTML = `<div class="text-[11px] text-gray-400 text-center py-2">등록된 개인 기념일이 없습니다.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = allItems.map(item => {
+        const [mm, dd] = item.key.split('-');
+        const dotColor = item.color === 'red' ? 'bg-red-500' : item.color === 'blue' ? 'bg-blue-500' : 'bg-gray-500';
+        return `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full flex-shrink-0 ${dotColor}"></span>
+              <span class="font-bold text-gray-700 flex-shrink-0">${parseInt(mm, 10)}/${parseInt(dd, 10)}</span>
+              <span class="text-gray-600 truncate">${escapeHtml(item.text)}</span>
+            </div>
+            <button type="button" data-del-key="${item.key}" data-del-id="${item.id}" class="text-gray-400 hover:text-red-600 font-bold px-1">&times;</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addCustomEvent(key, text, color) {
+      if (!state.customEvents[key]) state.customEvents[key] = [];
+      state.customEvents[key].push({
+        id: Date.now() + Math.random().toString(36).slice(2, 6),
+        text: text.trim(),
+        color
+      });
+      renderSidebarEventsList();
+      renderAllPages();
+    }
+
+    function deleteCustomEvent(key, id) {
+      if (!state.customEvents[key]) return;
+      state.customEvents[key] = state.customEvents[key].filter(ev => ev.id !== id);
+      if (state.customEvents[key].length === 0) {
+        delete state.customEvents[key];
+      }
+      renderSidebarEventsList();
+      renderAllPages();
+      if (activeModalKey === key) {
+        renderModalEventsList(key);
+      }
+    }
+
+    function openDayModal(dateKey) {
+      activeModalKey = dateKey;
+      const [mm, dd] = dateKey.split('-');
+      document.getElementById('modal-date-title').textContent = `${state.year}년 ${parseInt(mm, 10)}월 ${parseInt(dd, 10)}일`;
+      renderModalEventsList(dateKey);
+      document.getElementById('modal-ev-text').value = '';
+      const modal = document.getElementById('day-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('modal-ev-text').focus(), 50);
+    }
+
+    function closeDayModal() {
+      activeModalKey = null;
+      const modal = document.getElementById('day-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderModalEventsList(dateKey) {
+      const container = document.getElementById('modal-existing-events');
+      const list = state.customEvents[dateKey] || [];
+      if (list.length === 0) {
+        container.innerHTML = `<div class="text-xs text-gray-400 py-2">이 날짜에 등록된 개인 일정이 없습니다.</div>`;
+        return;
+      }
+      container.innerHTML = list.map(ev => {
+        const pillClass = ev.color === 'red' ? 'event-red' : ev.color === 'blue' ? 'event-blue' : 'event-gray';
+        return `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg border border-gray-200 bg-gray-50">
+            <span class="event-pill ${pillClass} text-xs px-2 py-0.5">${escapeHtml(ev.text)}</span>
+            <button type="button" data-modal-del-id="${ev.id}" class="text-xs text-red-500 hover:text-red-700 font-semibold px-2 py-0.5">삭제</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function populateDaySelect() {
+      const daySelect = document.getElementById('ev-day');
+      let opts = '';
+      for (let d = 1; d <= 31; d++) {
+        opts += `<option value="${d}">${d}일</option>`;
+      }
+      daySelect.innerHTML = opts;
+    }
+
+    /**
+     * =========================================================================
+     * 8. 이벤트 리스너 바인딩
+     * =========================================================================
+     */
+    function initEventListeners() {
+      // 연도 변경
+      const yearInput = document.getElementById('input-year');
+      const setYear = (val) => {
+        const parsed = parseInt(val, 10);
+        if (!isNaN(parsed) && parsed >= 1950 && parsed <= 2100) {
+          state.year = parsed;
+          yearInput.value = parsed;
+          renderAllPages();
+        }
+      };
+      yearInput.addEventListener('change', (e) => setYear(e.target.value));
+      document.getElementById('btn-year-prev').addEventListener('click', () => setYear(state.year - 1));
+      document.getElementById('btn-year-next').addEventListener('click', () => setYear(state.year + 1));
+
+      // 용지 선택
+      document.querySelectorAll('input[name="paper"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.paper = e.target.value;
+          updateLayoutOptionsVisibility();
+          manualZoom = null; // 용지 변경 시 화면 자동 맞춤으로 리셋
+          renderAllPages();
+        });
+      });
+
+      // 레이아웃 선택
+      document.querySelectorAll('input[name="layout"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.layout = e.target.value;
+          updateLayoutOptionsVisibility();
+          renderAllPages();
+        });
+      });
+
+      // 날짜 칸 비율 선택 (정사각형 vs 직사각형 꽉 차게)
+      document.querySelectorAll('input[name="cellMode"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.cellMode = e.target.value;
+          renderAllPages();
+        });
+      });
+
+      // 메모 영역 스타일 선택
+      document.querySelectorAll('input[name="memoStyle"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.memoStyle = e.target.value;
+          updateLayoutOptionsVisibility();
+          renderAllPages();
+        });
+      });
+
+      // 체크리스트 · 줄노트 줄 간격 조절
+      document.getElementById('input-memo-line-gap').addEventListener('input', (e) => {
+        state.memoLineGap = parseFloat(e.target.value);
+        document.getElementById('memo-line-gap-label').textContent = `${state.memoLineGap.toFixed(1)}mm`;
+        applyCssVariables();
+        saveState();
+      });
+
+      // 월간 목표(GOALS) 영역 표시 토글
+      document.getElementById('opt-memo-goals').addEventListener('change', (e) => {
+        state.showMemoGoals = e.target.checked;
+        renderAllPages();
+      });
+
+      // 모눈 스타일 / 간격 / 진하기
+      document.querySelectorAll('input[name="gridStyle"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.gridStyle = e.target.value;
+          renderAllPages();
+        });
+      });
+
+      document.querySelectorAll('input[name="gridGap"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.gridGap = parseInt(e.target.value, 10);
+          applyCssVariables();
+          saveState();
+        });
+      });
+
+      document.getElementById('input-grid-opacity').addEventListener('input', (e) => {
+        state.gridOpacity = parseInt(e.target.value, 10);
+        document.getElementById('grid-opacity-label').textContent = `${state.gridOpacity}%`;
+        applyCssVariables();
+        saveState();
+      });
+
+      // 포인트 컬러 팔레트 (프리셋 스와치 + 네이티브 컬러피커 + HEX 입력)
+      document.getElementById('theme-swatches').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-color-hex]');
+        if (!btn) return;
+        setThemeColor(btn.dataset.colorHex);
+      });
+
+      document.getElementById('input-color-picker').addEventListener('input', (e) => {
+        setThemeColor(e.target.value);
+      });
+
+      document.getElementById('input-color-hex').addEventListener('change', (e) => {
+        let val = e.target.value.trim();
+        if (!val.startsWith('#')) val = '#' + val;
+        if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+          setThemeColor(val);
+        } else {
+          e.target.value = state.themeColor.toUpperCase();
+        }
+      });
+
+      // 시작 요일
+      document.querySelectorAll('input[name="startDay"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.startDay = parseInt(e.target.value, 10);
+          renderAllPages();
+        });
+      });
+
+      // 표시 옵션 토글
+      document.getElementById('opt-cover').addEventListener('change', (e) => {
+        state.includeCover = e.target.checked;
+        renderAllPages();
+      });
+      document.getElementById('opt-mini').addEventListener('change', (e) => {
+        state.showMiniCal = e.target.checked;
+        renderAllPages();
+      });
+      document.getElementById('opt-holidays').addEventListener('change', (e) => {
+        state.showHolidays = e.target.checked;
+        renderAllPages();
+      });
+      document.getElementById('opt-binding').addEventListener('change', (e) => {
+        state.bindingMargin = e.target.checked;
+        document.getElementById('opt-binding-print-wrap').classList.toggle('hidden', !state.bindingMargin);
+        renderAllPages();
+      });
+      document.getElementById('opt-binding-print').addEventListener('change', (e) => {
+        state.printBindingGuide = e.target.checked;
+        renderAllPages();
+      });
+
+      // 개인 기념일 JSON 백업 / 불러오기
+      document.getElementById('btn-export-events').addEventListener('click', exportCustomEventsJSON);
+      document.getElementById('btn-import-events').addEventListener('click', () => {
+        document.getElementById('hidden-json-input').click();
+      });
+      document.getElementById('hidden-json-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) importCustomEventsJSON(file);
+        e.target.value = '';
+      });
+
+      // 줌 컨트롤
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        const current = manualZoom !== null ? manualZoom : parseFloat(document.getElementById('zoom-level-badge').textContent) / 100 || 0.7;
+        manualZoom = Math.min(1.5, Math.round((current + 0.1) * 10) / 10);
+        updatePreviewScale();
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        const current = manualZoom !== null ? manualZoom : parseFloat(document.getElementById('zoom-level-badge').textContent) / 100 || 0.7;
+        manualZoom = Math.max(0.3, Math.round((current - 0.1) * 10) / 10);
+        updatePreviewScale();
+      });
+      document.getElementById('btn-zoom-fit').addEventListener('click', () => {
+        manualZoom = null;
+        updatePreviewScale();
+      });
+
+      // 사이드바 개인 기념일 추가/삭제
+      document.getElementById('sidebar-event-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const m = parseInt(document.getElementById('ev-month').value, 10);
+        const d = parseInt(document.getElementById('ev-day').value, 10);
+        const text = document.getElementById('ev-text').value.trim();
+        const color = document.getElementById('ev-color').value;
+        if (!text) return;
+        addCustomEvent(`${pad2(m)}-${pad2(d)}`, text, color);
+        document.getElementById('ev-text').value = '';
+      });
+
+      document.getElementById('custom-events-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-del-key]');
+        if (!btn) return;
+        deleteCustomEvent(btn.dataset.delKey, btn.dataset.delId);
+      });
+
+      // 미리보기 컨테이너 이벤트 위임 (날짜 클릭, 사진 업로드/삭제/크롭, 표지 편집)
+      const pagesContainer = document.getElementById('calendar-pages-container');
+      pagesContainer.addEventListener('click', (e) => {
+        // 포토 위치(상단/중앙/하단) 및 확대/축소 버튼 처리
+        const posBtn = e.target.closest('button[data-photo-pos]');
+        if (posBtn) {
+          e.stopPropagation();
+          const m = parseInt(posBtn.dataset.month, 10);
+          const current = state.monthPhotoSettings[m] || { pos: 'center', zoom: 100 };
+          state.monthPhotoSettings[m] = { ...current, pos: posBtn.dataset.photoPos };
+          renderAllPages();
+          return;
+        }
+
+        const zoomBtn = e.target.closest('button[data-photo-zoom]');
+        if (zoomBtn) {
+          e.stopPropagation();
+          const m = parseInt(zoomBtn.dataset.month, 10);
+          const current = state.monthPhotoSettings[m] || { pos: 'center', zoom: 100 };
+          const delta = zoomBtn.dataset.photoZoom === 'in' ? 10 : -10;
+          const nextZoom = Math.max(100, Math.min(180, current.zoom + delta));
+          state.monthPhotoSettings[m] = { ...current, zoom: nextZoom };
+          renderAllPages();
+          return;
+        }
+
+        if (e.target.closest('[data-photo-ctrl-bar]')) {
+          e.stopPropagation();
+          return;
+        }
+
+        const removePhotoBtn = e.target.closest('button[data-remove-photo]');
+        if (removePhotoBtn) {
+          e.stopPropagation();
+          const monthNum = parseInt(removePhotoBtn.dataset.removePhoto, 10);
+          delete state.monthPhotos[monthNum];
+          delete state.monthPhotoSettings[monthNum];
+          renderAllPages();
+          return;
+        }
+
+        const dropzone = e.target.closest('.photo-dropzone');
+        if (dropzone) {
+          activePhotoMonth = parseInt(dropzone.dataset.photoMonth, 10);
+          document.getElementById('hidden-photo-input').click();
+          return;
+        }
+
+        const dayCell = e.target.closest('.day-cell[data-date-key]');
+        if (dayCell) {
+          openDayModal(dayCell.dataset.dateKey);
+        }
+      });
+
+      pagesContainer.addEventListener('input', (e) => {
+        const el = e.target.closest('[data-cover-field]');
+        if (!el) return;
+        if (el.dataset.coverField === 'title') {
+          state.coverTitle = el.textContent;
+        } else if (el.dataset.coverField === 'subtitle') {
+          state.coverSubtitle = el.textContent;
+        }
+        saveState();
+      });
+
+      // 사진 파일 읽기
+      document.getElementById('hidden-photo-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file || !activePhotoMonth) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          state.monthPhotos[activePhotoMonth] = ev.target.result;
+          renderAllPages();
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      // 모달 이벤트
+      document.getElementById('modal-close-btn').addEventListener('click', closeDayModal);
+      document.getElementById('day-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'day-modal') closeDayModal();
+      });
+      document.getElementById('modal-event-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!activeModalKey) return;
+        const text = document.getElementById('modal-ev-text').value.trim();
+        const color = document.getElementById('modal-ev-color').value;
+        if (!text) return;
+        addCustomEvent(activeModalKey, text, color);
+        renderModalEventsList(activeModalKey);
+        document.getElementById('modal-ev-text').value = '';
+      });
+      document.getElementById('modal-existing-events').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-modal-del-id]');
+        if (!btn || !activeModalKey) return;
+        deleteCustomEvent(activeModalKey, btn.dataset.modalDelId);
+      });
+
+      // 인쇄 버튼
+      document.getElementById('btn-print').addEventListener('click', () => {
+        window.print();
+      });
+
+      window.addEventListener('resize', updatePreviewScale);
+    }
+
+    // 앱 초기화
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      populateDaySelect();
+      syncSidebarControlsFromState();
+      initEventListeners();
+      renderSidebarEventsList();
+      renderAllPages();
+    });
+  </script>
+</body>
+</html>
