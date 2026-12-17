@@ -691,23 +691,37 @@
       gap: 1.5px;
       overflow: hidden;
       flex: 1;
+      min-width: 0;
     }
 
     .event-pill {
-      font-size: 7pt;
-      line-height: 1.2;
+      font-size: 6.5pt;
+      line-height: 1.22;
       padding: 1px 3.5px;
       border-radius: 2.5px;
-      white-space: nowrap;
+      white-space: normal;
+      word-break: keep-all;
+      overflow-wrap: break-word;
       overflow: hidden;
-      text-overflow: ellipsis;
       font-weight: 500;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    .events-list .event-pill {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      max-height: calc(2.44em + 2.5px);
+      width: 100%;
+      flex-shrink: 0;
+    }
     .is-a5 .event-pill {
-      font-size: 5.4pt;
+      font-size: 5.2pt;
+      line-height: 1.2;
       padding: 0.5px 2px;
+    }
+    .is-a5 .events-list .event-pill {
+      max-height: calc(2.4em + 1.5px);
     }
 
     .event-red {
@@ -1764,11 +1778,13 @@
       return escapeHtml(safeText);
     }
 
-    function hexToRgba(hex, alpha) {
-      let clean = (hex || '#1f2937').replace('#', '').trim();
-      if (clean.length === 3) {
-        clean = clean.split('').map(ch => ch + ch).join('');
-      }
+    function formatEventText(text) {
+      // 괄호 앞에서도 자연스럽게 줄바꿈되도록 <wbr> 삽입 (escapeHtml 이후 처리)
+      return escapeHtml(text).replace(/([^\s(])\(/g, '$1<wbr>(');
+    }
+
+    function hexToRgba(hex, alpha = 1) {
+      const clean = String(hex || '').replace('#', '').trim();
       if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
         return `rgba(31, 41, 55, ${alpha})`;
       }
@@ -2061,7 +2077,7 @@
 
         const eventsHTML = customList.map(ev => {
           const pillClass = ev.color === 'red' ? 'event-red' : ev.color === 'blue' ? 'event-blue' : 'event-gray';
-          return `<div class="event-pill ${pillClass}" title="${escapeHtml(ev.text)}">${escapeHtml(ev.text)}</div>`;
+          return `<div class="event-pill ${pillClass}" title="${escapeHtml(ev.text)}">${formatEventText(ev.text)}</div>`;
         }).join('');
 
         daysCellsHTML += `
@@ -2659,8 +2675,8 @@
         const pillClass = ev.color === 'red' ? 'event-red' : ev.color === 'blue' ? 'event-blue' : 'event-gray';
         return `
           <div class="flex items-center justify-between gap-2 p-2 rounded-lg border border-gray-200 bg-gray-50">
-            <span class="event-pill ${pillClass} text-xs px-2 py-0.5">${escapeHtml(ev.text)}</span>
-            <button type="button" data-modal-del-id="${ev.id}" class="text-xs text-red-500 hover:text-red-700 font-semibold px-2 py-0.5">삭제</button>
+            <span class="event-pill ${pillClass} text-xs px-2 py-0.5">${formatEventText(ev.text)}</span>
+            <button type="button" data-modal-del-id="${ev.id}" class="text-xs text-red-500 hover:text-red-700 font-semibold px-2 py-0.5 whitespace-nowrap flex-shrink-0">삭제</button>
           </div>
         `;
       }).join('');
@@ -2762,17 +2778,11 @@
 
       // 화면 전용 요소 제거
       clone.querySelectorAll('.no-print, .photo-remove-btn, .photo-controls, .photo-placeholder-text').forEach(el => el.remove());
-      if (!state.printBindingGuide) {
-        clone.querySelectorAll('.binding-guide-no-print').forEach(el => el.remove());
-      }
-      if (!state.a5PrintCutLine) {
-        clone.querySelectorAll('.nup-cut-no-print').forEach(el => el.remove());
-      }
 
-      // 빈 포토 박스는 인쇄 스타일과 동일하게 정리
-      clone.querySelectorAll('.photo-dropzone:not(.has-image)').forEach(box => {
-        box.style.border = '1px solid #e5e7eb';
-        box.style.backgroundColor = '#fafafa';
+      // 모바일 PDF(html2canvas)에서 -webkit-box 줄바꿈 왜곡 방지
+      clone.querySelectorAll('.events-list .event-pill').forEach(pill => {
+        pill.style.display = 'block';
+        pill.style.webkitLineClamp = 'unset';
       });
 
       // 중앙 재단선 ::before / ::after 4mm 맞춤 눈금을 실제 div로 변환
