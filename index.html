@@ -104,135 +104,460 @@
     .paper-a5-portrait.has-binding-margin {
       padding-top: 15mm;
     }
-    .paper-a4-landscape.is-minimal.has-binding-margin {
-      --cell-size: 24mm;
-    }
-    .paper-a5-landscape.is-minimal.has-binding-margin {
-      --cell-size: 16.5mm;
-    }
-
-    /* 상단 스프링 타공 가이드 오버레이 */
-    .binding-guide {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 14mm;
-      border-bottom: 1px dashed rgba(100, 116, 139, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: space-evenly;
-      padding: 0 18mm;
-      pointer-events: none;
-      z-index: 5;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .is-a5 .binding-guide {
-      height: 10.5mm;
-      padding: 0 12mm;
-    }
-    .binding-hole {
-      width: 3.6mm;
-      height: 3.6mm;
-      border-radius: 9999px;
-      border: 1px dashed rgba(100, 116, 139, 0.55);
-      background-color: rgba(241, 245, 249, 0.7);
-    }
-    .is-a5 .binding-hole {
-      width: 2.8mm;
-      height: 2.8mm;
-    }
-
-    /* 달력 컬럼 래퍼: 헤더·미니달력·그리드·하단 포토/메모의 좌우 경계를 100% 일치시킴 */
     .cal-column {
-      width: fit-content;
       display: flex;
       flex-direction: column;
+      position: relative;
       flex-shrink: 0;
     }
     .cal-column-portrait {
+      display: flex;
+      flex-direction: column;
+      position: relative;
       width: fit-content;
+      flex: 1;
+      min-height: 0;
       margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      height: 100%;
+    }
+    /* ================= 미니멀 기본 전용 9방향 정렬 및 모서리 커팅선(A4 · A5 공통) ================= */
+    .calendar-sheet.is-minimal.cell-mode-square > .cal-column.is-minimal-col,
+    .calendar-sheet.is-minimal.cell-mode-square > .cal-column-portrait {
+      align-self: auto;
+      width: fit-content;
+      height: auto;
+      flex: 0 0 auto;
     }
 
-    /* 화면 미리보기 래퍼 */
-    .page-preview-wrapper {
-      display: flex;
-      justify-content: center;
-      margin-bottom: 24px;
-      position: relative;
-      flex-shrink: 0;
+    /* 가로 정렬 (좌 · 중앙 · 우) */
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-left {
+      align-items: flex-start;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-left > .cal-column.is-minimal-col,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-left > .cal-column-portrait {
+      margin-left: 0;
+      margin-right: auto;
     }
 
-    /* 실제 인쇄될 달력 시트 */
-    .calendar-sheet {
-      background: #ffffff;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.08);
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transform-origin: top center;
-      flex-shrink: 0;
-    }
-
-    /* ================= A5 2장 → A4 1장 모아찍기 (절단 인쇄 모드) ================= */
-    .nup-sheet {
-      background: #ffffff;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.08);
-      position: relative;
-      overflow: hidden;
-      display: flex;
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-center {
       align-items: center;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-center > .cal-column.is-minimal-col,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-center > .cal-column-portrait {
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-right {
+      align-items: flex-end;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-right > .cal-column.is-minimal-col,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-right > .cal-column-portrait {
+      margin-left: auto;
+      margin-right: 0;
+    }
+
+    /* 세로 정렬 (상 · 중앙 · 하) */
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-top {
+      justify-content: flex-start;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-top > .cal-column.is-minimal-col,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-top > .cal-column-portrait {
+      margin-top: 0;
+      margin-bottom: auto;
+    }
+
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-middle {
       justify-content: center;
-      transform-origin: top center;
-      flex-shrink: 0;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-middle > .cal-column.is-minimal-col,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-middle > .cal-column-portrait {
+      margin-top: auto;
+      margin-bottom: auto;
+    }
+
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-bottom {
+      justify-content: flex-end;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-bottom > .cal-column.is-minimal-col,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-bottom > .cal-column-portrait {
+      margin-top: auto;
+      margin-bottom: 0;
+    }
+
+    /* 모서리 전용 커팅선(재단선 / 크롭 마크) */
+    .minimal-cut-guide {
+      position: absolute;
+      inset: -4mm;
+      border: none;
+      pointer-events: none;
+      z-index: 15;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    /* A5 세로 2장(148×2=296mm) -> A4 가로(297×209.6mm) 좌·우 배치 */
-    .nup-sheet.nup-a4-landscape {
+    .paper-a4-portrait .minimal-cut-guide {
+      inset: -4mm -3.5mm;
+    }
+    .is-a5 .minimal-cut-guide {
+      inset: -2.5mm;
+    }
+    .cut-tick {
+      position: absolute;
+      background-color: rgba(30, 41, 59, 0.85);
+      pointer-events: none;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    /* A4 모서리 직각 마크 (바깥쪽 3.5mm, 꼭짓점 깔끔하게 결합) */
+    .cut-tl-h { top: -0.6px; left: -3.5mm; width: 3.7mm; height: 1.2px; }
+    .cut-tl-v { left: -0.6px; top: -3.5mm; width: 1.2px; height: 3.7mm; }
+    .cut-tr-h { top: -0.6px; right: -3.5mm; width: 3.7mm; height: 1.2px; }
+    .cut-tr-v { right: -0.6px; top: -3.5mm; width: 1.2px; height: 3.7mm; }
+    .cut-bl-h { bottom: -0.6px; left: -3.5mm; width: 3.7mm; height: 1.2px; }
+    .cut-bl-v { left: -0.6px; bottom: -3.5mm; width: 1.2px; height: 3.7mm; }
+    .cut-br-h { bottom: -0.6px; right: -3.5mm; width: 3.7mm; height: 1.2px; }
+    .cut-br-v { right: -0.6px; bottom: -3.5mm; width: 1.2px; height: 3.7mm; }
+
+    /* A5 모서리 직각 마크 (바깥쪽 2.5mm) */
+    .is-a5 .cut-tl-h { left: -2.5mm; width: 2.7mm; }
+    .is-a5 .cut-tl-v { top: -2.5mm; height: 2.7mm; }
+    .is-a5 .cut-tr-h { right: -2.5mm; width: 2.7mm; }
+    .is-a5 .cut-tr-v { top: -2.5mm; height: 2.7mm; }
+    .is-a5 .cut-bl-h { left: -2.5mm; width: 2.7mm; }
+    .is-a5 .cut-bl-v { bottom: -2.5mm; height: 2.7mm; }
+    .is-a5 .cut-br-h { right: -2.5mm; width: 2.7mm; }
+    .is-a5 .cut-br-v { bottom: -2.5mm; height: 2.7mm; }
+
+    .minimal-cut-label {
+      position: absolute;
+      top: -1px;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* ================= 모서리 커팅선: 종이 변·모서리에 붙은 쪽 숨김 및 기준 눈금 위치 보정 (정사각형 미니멀) ================= */
+    /* 좌측 정렬 (좌측 상단 / 좌측 중앙 / 좌측 하단): 좌측 세로선 숨김, 상·하단 가로 기준선을 왼쪽 끝까지 연장 */
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-left .cut-tl-v,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-left .cut-bl-v {
+      display: none;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-left .cut-tl-h,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-left .cut-bl-h {
+      left: -6mm;
+      width: 6.2mm;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.paper-a4-portrait.minimal-align-left .cut-tl-h,
+    .calendar-sheet.is-minimal.cell-mode-square.paper-a4-portrait.minimal-align-left .cut-bl-h {
+      left: -6.5mm;
+      width: 6.7mm;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.is-a5.minimal-align-left .cut-tl-h,
+    .calendar-sheet.is-minimal.cell-mode-square.is-a5.minimal-align-left .cut-bl-h {
+      left: -4.5mm;
+      width: 4.7mm;
+    }
+
+    /* 우측 정렬 (우측 상단 / 우측 중앙 / 우측 하단): 우측 세로선 숨김, 상·하단 가로 기준선을 오른쪽 끝까지 연장 */
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-right .cut-tr-v,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-right .cut-br-v {
+      display: none;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-right .cut-tr-h,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-align-right .cut-br-h {
+      right: -6mm;
+      width: 6.2mm;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.paper-a4-portrait.minimal-align-right .cut-tr-h,
+    .calendar-sheet.is-minimal.cell-mode-square.paper-a4-portrait.minimal-align-right .cut-br-h {
+      right: -6.5mm;
+      width: 6.7mm;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.is-a5.minimal-align-right .cut-tr-h,
+    .calendar-sheet.is-minimal.cell-mode-square.is-a5.minimal-align-right .cut-br-h {
+      right: -4.5mm;
+      width: 4.7mm;
+    }
+
+    /* 상단 정렬 (좌측 상단 / 중앙 상단 / 우측 상단): 상단 가로선 숨김, 좌·우측 세로 기준선을 위쪽 끝까지 연장 */
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-top .cut-tl-h,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-top .cut-tr-h {
+      display: none;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-top .cut-tl-v,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-top .cut-tr-v {
+      top: -6mm;
+      height: 6.2mm;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.is-a5.minimal-valign-top .cut-tl-v,
+    .calendar-sheet.is-minimal.cell-mode-square.is-a5.minimal-valign-top .cut-tr-v {
+      top: -4.5mm;
+      height: 4.7mm;
+    }
+
+    /* 하단 정렬 (좌측 하단 / 중앙 하단 / 우측 하단): 하단 가로선 숨김, 좌·우측 세로 기준선을 아래쪽 끝까지 연장 */
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-bottom .cut-bl-h,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-bottom .cut-br-h {
+      display: none;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-bottom .cut-bl-v,
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-bottom .cut-br-v {
+      bottom: -6mm;
+      height: 6.2mm;
+    }
+    .calendar-sheet.is-minimal.cell-mode-square.is-a5.minimal-valign-bottom .cut-bl-v,
+    .calendar-sheet.is-minimal.cell-mode-square.is-a5.minimal-valign-bottom .cut-br-v {
+      bottom: -4.5mm;
+      height: 4.7mm;
+    }
+
+    /* 상단 정렬로 상단 재단선이 숨겨질 때 미리보기 라벨을 하단 중앙으로 이동 */
+    .calendar-sheet.is-minimal.cell-mode-square.minimal-valign-top .minimal-cut-label {
+      top: auto;
+      bottom: -1px;
+      transform: translate(-50%, 50%);
+    }
+
+    /* ================= 페이지 래퍼 및 시트 기본 레이아웃 ================= */
+    .page-preview-wrapper {
+      margin-bottom: 24px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      flex-shrink: 0;
+    }
+
+    .calendar-sheet {
+      background-color: #ffffff;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      border-radius: 2px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      transform-origin: top center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .landscape-body {
+      flex: 1;
+      min-height: 0;
+    }
+    .calendar-sheet.cell-mode-square .landscape-body {
+      flex: 0 1 auto;
+    }
+    .calendar-sheet.cell-mode-square .landscape-body .cal-column {
+      align-self: stretch;
+    }
+
+    /* ================= 달력 그리드 (굵은 외곽선 + 진한 내부선, 경계 완벽 정렬) ================= */
+    .calendar-grid-wrap {
+      width: fit-content;
+      border: 2.2px solid #1e293b;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      flex-shrink: 0;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, var(--cell-size));
+      border-bottom: 1px solid #334155;
+      background-color: var(--theme-light);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .cal-weekday-cell {
+      font-size: 7.2pt;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-align: center;
+      padding: 4px 2px;
+      border-right: 1px solid #334155;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .is-a5 .cal-weekday-cell {
+      font-size: 5.5pt;
+      padding: 2.5px 1px;
+    }
+    .cal-weekday-cell:last-child {
+      border-right: none;
+    }
+
+    .cal-days {
+      display: grid;
+      grid-template-columns: repeat(7, var(--cell-size));
+      grid-template-rows: repeat(var(--weeks-count, 6), var(--cell-size));
+    }
+
+    .day-cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      aspect-ratio: 1 / 1;
+      padding: 3.5px 4px;
+      border-right: 1px solid #334155;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background-color: #ffffff;
+      overflow: hidden;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+    .is-a5 .day-cell {
+      padding: 2px 2.5px;
+    }
+    .day-cell:nth-child(7n) {
+      border-right: none;
+    }
+    .day-cell:nth-last-child(-n + 7) {
+      border-bottom: none;
+    }
+    .day-cell:hover {
+      background-color: #f8fafc;
+    }
+    .day-cell.empty-cell {
+      background-color: rgba(241, 245, 249, 0.55);
+      cursor: default;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .day-cell.empty-cell:hover {
+      background-color: rgba(241, 245, 249, 0.55);
+    }
+
+    /* ================= 직사각형(꽉 차게) 날짜 칸 비율 모드 ================= */
+    .calendar-sheet.cell-mode-rect .landscape-body {
+      height: 100%;
+    }
+    .calendar-sheet.cell-mode-rect .cal-column {
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+      height: 100%;
+    }
+    .calendar-sheet.cell-mode-rect.paper-a4-landscape:not(.is-minimal) .cal-column,
+    .calendar-sheet.cell-mode-rect.paper-a5-landscape:not(.is-minimal) .cal-column {
+      flex: 1.7 1 0;
+    }
+    .calendar-sheet.cell-mode-rect.is-minimal > .cal-column.is-minimal-col,
+    .calendar-sheet.cell-mode-rect.is-minimal > .cal-column-portrait,
+    .calendar-sheet.cell-mode-rect .cal-column-portrait {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      margin: 0;
+    }
+    .calendar-sheet.cell-mode-rect .calendar-grid-wrap {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+    .calendar-sheet.cell-mode-rect.paper-a4-portrait:not(.is-minimal) .calendar-grid-wrap,
+    .calendar-sheet.cell-mode-rect.paper-a5-portrait:not(.is-minimal) .calendar-grid-wrap {
+      flex: 2.15;
+    }
+    .calendar-sheet.cell-mode-rect .cal-weekdays {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      flex-shrink: 0;
+    }
+    .calendar-sheet.cell-mode-rect .cal-days {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-rows: repeat(var(--weeks-count, 6), minmax(0, 1fr));
+      flex: 1;
+      min-height: 0;
+    }
+    .calendar-sheet.cell-mode-rect .day-cell {
+      width: auto;
+      height: auto;
+      aspect-ratio: auto;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    /* ================= 모눈(Graph Paper) 배경 — 날짜 칸 + 모눈 메모 ================= */
+    .day-cell::before,
+    .memo-panel.memo-style-grid .memo-body::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .grid-line .day-cell::before,
+    .grid-line .memo-panel.memo-style-grid .memo-body::before {
+      background-image:
+        linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
+      background-size: var(--grid-gap) var(--grid-gap);
+      background-position: -0.5px -0.5px;
+    }
+    .grid-dot .day-cell::before,
+    .grid-dot .memo-panel.memo-style-grid .memo-body::before {
+      background-image: radial-gradient(circle, var(--grid-color) 1.2px, transparent 1.2px);
+      background-size: var(--grid-gap) var(--grid-gap);
+      background-position: 1.5px 1.5px;
+    }
+    .grid-none .day-cell::before,
+    .grid-none .memo-panel.memo-style-grid .memo-body::before,
+    .pdf-hide-before::before {
+      content: none !important;
+      display: none !important;
+      background-image: none !important;
+    }
+
+    /* ================= A5 전용: A4 1장에 2장 모아찍기 ================= */
+    .nup-sheet {
+      background-color: #ffffff;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      position: relative;
+      display: flex;
+      transform-origin: top center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .nup-a4-landscape {
       width: 297mm;
       height: 209.6mm;
       flex-direction: row;
     }
-    /* A5 가로 2장(147.6×2=295.2mm) -> A4 세로(210×296.6mm) 상·하 배치 */
-    .nup-sheet.nup-a4-portrait {
+    .nup-a4-portrait {
       width: 210mm;
       height: 296.6mm;
       flex-direction: column;
     }
-
     .nup-slot {
-      position: relative;
+      flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-shrink: 0;
       overflow: hidden;
-    }
-    .nup-a4-landscape .nup-slot {
-      width: 148mm;
-      height: 209.6mm;
-    }
-    .nup-a4-portrait .nup-slot {
-      width: 210mm;
-      height: 147.6mm;
+      position: relative;
     }
     .nup-slot .calendar-sheet {
-      box-shadow: none !important;
+      box-shadow: none;
       transform: none !important;
-      margin: 0 !important;
+      border-radius: 0;
+      margin: 0;
     }
     .nup-slot-empty {
-      background-color: #ffffff;
+      background-color: #fafafa;
     }
-
-    /* 중앙 재단선(점선) 및 가장자리 맞춤 눈금 */
     .nup-cut-line {
       position: absolute;
       pointer-events: none;
@@ -245,247 +570,62 @@
       bottom: 0;
       left: 50%;
       width: 0;
-      border-left: 1px dashed rgba(100, 116, 139, 0.55);
-      transform: translateX(-0.5px);
+      border-left: 1px dashed rgba(71, 85, 105, 0.65);
     }
     .nup-cut-line.is-horizontal {
       left: 0;
       right: 0;
       top: 50%;
       height: 0;
-      border-top: 1px dashed rgba(100, 116, 139, 0.55);
-      transform: translateY(-0.5px);
-    }
-    .nup-cut-line::before,
-    .nup-cut-line::after {
-      content: "";
-      position: absolute;
-      background-color: rgba(71, 85, 105, 0.75);
+      border-top: 1px dashed rgba(71, 85, 105, 0.65);
     }
     .nup-cut-line.is-vertical::before,
     .nup-cut-line.is-vertical::after {
+      content: '';
+      position: absolute;
       left: -0.5px;
       width: 1px;
       height: 4mm;
+      background-color: rgba(51, 65, 85, 0.8);
     }
     .nup-cut-line.is-vertical::before { top: 0; }
-    .nup-cut-line.is-vertical::after  { bottom: 0; }
+    .nup-cut-line.is-vertical::after { bottom: 0; }
     .nup-cut-line.is-horizontal::before,
     .nup-cut-line.is-horizontal::after {
+      content: '';
+      position: absolute;
       top: -0.5px;
       height: 1px;
       width: 4mm;
+      background-color: rgba(51, 65, 85, 0.8);
     }
     .nup-cut-line.is-horizontal::before { left: 0; }
-    .nup-cut-line.is-horizontal::after  { right: 0; }
-
+    .nup-cut-line.is-horizontal::after { right: 0; }
     .nup-cut-label {
       position: absolute;
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       border: 1px solid #cbd5e1;
       color: #475569;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 1px 7px;
       border-radius: 9999px;
       white-space: nowrap;
-      pointer-events: none;
       z-index: 21;
-    }
-
-    /* ================= 1. 통합 달력 그리드 (굵은 외곽선 + 진한 내부선 + 0px 오차 정렬) ================= */
-    .calendar-grid-wrap {
-      width: fit-content;
-      flex-shrink: 0;
-      border: 2.2px solid #1e293b;
-      background-color: #ffffff;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-
-    .cal-weekdays {
-      display: grid;
-      grid-template-columns: repeat(7, var(--cell-size));
-      width: calc(var(--cell-size) * 7);
-      background-color: var(--theme-light);
-      border-bottom: 1.5px solid #334155;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-
-    .cal-weekday-cell {
-      width: var(--cell-size);
-      text-align: center;
-      font-weight: 700;
-      font-size: 8.5pt;
-      padding: 4px 2px;
-      letter-spacing: 0.04em;
-      border-right: 1px solid #334155;
-      overflow: hidden;
-      white-space: nowrap;
-    }
-    .cal-weekday-cell:last-child {
-      border-right: none;
-    }
-
-    .is-a5 .cal-weekday-cell {
-      font-size: 6.6pt;
-      padding: 2.5px 1px;
-    }
-
-    .cal-days {
-      display: grid;
-      grid-template-columns: repeat(7, var(--cell-size));
-      grid-auto-rows: var(--cell-size);
-      width: calc(var(--cell-size) * 7);
-    }
-
-    /* 엄격한 1:1 정사각형 날짜 칸 */
-    .day-cell {
-      width: var(--cell-size);
-      height: var(--cell-size);
-      aspect-ratio: 1 / 1;
-      border-right: 1px solid #334155;
-      border-bottom: 1px solid #334155;
-      padding: 3.5px 4.5px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      cursor: pointer;
-      position: relative;
-      background-color: #ffffff;
-      transition: background-color 0.15s ease;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .day-cell:nth-child(7n) {
-      border-right: none;
-    }
-    .day-cell:nth-last-child(-n+7) {
-      border-bottom: none;
-    }
-
-    .day-cell:hover {
-      background-color: #f8fafc;
-    }
-
-    .day-cell.empty-cell {
-      background-color: #fafafa;
-      cursor: default;
-    }
-    .day-cell.empty-cell:hover {
-      background-color: #fafafa;
-    }
-
-    .is-a5 .day-cell {
-      padding: 2px 3px;
-    }
-
-    /* ================= 직사각형(용지 꽉 차게) 날짜 그리드 모드 ================= */
-    .cell-mode-rect .landscape-body {
-      flex: 1;
-      min-height: 0;
-      height: 100%;
-    }
-    .cell-mode-rect .cal-column {
-      width: auto;
-      flex: 1.65;
-      min-width: 0;
-      height: 100%;
-    }
-    .cell-mode-rect .cal-column.is-minimal-col {
-      width: 100%;
-      flex: 1;
-      min-height: 0;
-    }
-    .cell-mode-rect .cal-column-portrait {
-      width: 100%;
-      height: 100%;
-    }
-    .cell-mode-rect .calendar-grid-wrap {
-      width: 100%;
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .cell-mode-rect .cal-column-portrait.has-portrait-extra .calendar-grid-wrap {
-      flex: 2.1;
-    }
-    .cell-mode-rect .cal-weekdays {
-      width: 100%;
-      grid-template-columns: repeat(7, 1fr);
-      flex-shrink: 0;
-    }
-    .cell-mode-rect .cal-weekday-cell {
-      width: auto;
-    }
-    .cell-mode-rect .cal-days {
-      width: 100%;
-      flex: 1;
-      min-height: 0;
-      grid-template-columns: repeat(7, 1fr);
-      grid-template-rows: repeat(var(--weeks-count, 5), minmax(0, 1fr));
-      grid-auto-rows: unset;
-    }
-    .cell-mode-rect .day-cell {
-      width: auto;
-      height: auto;
-      aspect-ratio: auto;
-      min-height: 0;
-    }
-
-    /* ================= 5. 모눈(Graph Paper) 가시성 완벽 구현 (::before 가상 요소) ================= */
-    .day-cell::before,
-    .memo-body::before {
-      content: "";
-      position: absolute;
-      inset: 0;
       pointer-events: none;
-      z-index: 0;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
     }
 
-    /* 실선 모눈 */
-    .grid-line .day-cell::before,
-    .grid-line .memo-body::before {
-      background-image:
-        linear-gradient(to right, var(--grid-color) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-color) 1px, transparent 1px);
-      background-size: var(--grid-gap) var(--grid-gap);
-      background-position: -0.5px -0.5px;
-    }
-
-    /* 도트 모눈 */
-    .grid-dot .day-cell::before,
-    .grid-dot .memo-body::before {
-      background-image: radial-gradient(circle, var(--grid-color) 1.2px, transparent 1.2px);
-      background-size: var(--grid-gap) var(--grid-gap);
-      background-position: 1.5px 1.5px;
-    }
-
-    /* 모눈 없음 */
-    .grid-none .day-cell::before,
-    .grid-none .memo-body::before {
-      background-image: none;
-    }
-
-    /* PDF 직접 변환용 클론에서 가상 요소를 실제 DOM 오버레이로 대체할 때 사용 */
-    .pdf-hide-before::before,
-    .pdf-hide-before::after {
-      content: none !important;
-      background-image: none !important;
-    }
+    /* PDF 변환 임시 렌더링 스테이지 (모달 뒤쪽 (0,0) 배치) */
     #pdf-render-stage {
       position: fixed;
       top: 0;
       left: 0;
       z-index: 30;
       pointer-events: none;
+      background: #ffffff;
     }
 
     /* 날짜 숫자 및 일정은 모눈(z-index: 0) 위에 선명하게 표시 */
@@ -744,9 +884,10 @@
 
     /* 체크리스트 스타일 */
     .memo-checklist-list {
+      position: absolute;
+      inset: 0;
       display: flex;
       flex-direction: column;
-      height: 100%;
       overflow: hidden;
     }
     .memo-checklist-row {
@@ -775,9 +916,10 @@
 
     /* 월간 목표 + 줄노트 스타일 */
     .memo-goals-wrap {
+      position: absolute;
+      inset: 0;
       display: flex;
       flex-direction: column;
-      height: 100%;
       gap: 5px;
     }
     .memo-goals-box {
@@ -1051,25 +1193,79 @@
             <label class="text-center p-2 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
               <input type="radio" name="layout" value="memo" checked class="sr-only" />
               <div class="text-xs font-bold">메모 결합</div>
-              <div class="text-[10px] opacity-75 mt-0.5">노트 영역</div>
+              <div class="text-[10px] opacity-75 mt-0.5">노트·할 일</div>
             </label>
           </div>
 
-          <!-- 날짜 칸 비율 선택 (정사각형 vs 용지 꽉 차는 직사각형) -->
-          <div class="mt-2.5">
+          <!-- 날짜 칸 비율 선택 (정사각형 vs 직사각형 꽉 차게) -->
+          <div class="mt-2.5 bg-gray-50 border border-gray-200 rounded-lg p-2.5">
             <div class="text-[11px] font-semibold text-gray-600 mb-1.5">날짜 칸 비율</div>
             <div class="grid grid-cols-2 gap-1.5">
-              <label class="text-center py-1.5 px-2 rounded-lg border border-gray-200 bg-white cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
+              <label class="text-center py-1.5 px-2 rounded-md border border-gray-200 bg-white cursor-pointer has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
                 <input type="radio" name="cellMode" value="square" checked class="sr-only" />
-                <div class="text-xs font-bold">정사각형 (1:1)</div>
-                <div class="text-[10px] opacity-75">고정 비율</div>
+                <div class="text-[11px] font-bold">정사각형 (1:1)</div>
+                <div class="text-[9.5px] opacity-75">고정 비율 유지</div>
               </label>
-              <label class="text-center py-1.5 px-2 rounded-lg border border-gray-200 bg-white cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
+              <label class="text-center py-1.5 px-2 rounded-md border border-gray-200 bg-white cursor-pointer has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
                 <input type="radio" name="cellMode" value="rect" class="sr-only" />
-                <div class="text-xs font-bold">직사각형 (꽉 차게)</div>
-                <div class="text-[10px] opacity-75">용지 최대 확장</div>
+                <div class="text-[11px] font-bold">직사각형 (꽉 차게)</div>
+                <div class="text-[9.5px] opacity-75">용지 여백 최대 활용</div>
               </label>
             </div>
+          </div>
+
+          <!-- 미니멀 기본 전용: 좌/중앙/우 + 상/중앙/하 정렬 & 모서리 재단선(커팅선) 옵션 (A4 · A5 공통) -->
+          <div id="minimal-options-section" class="hidden mt-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+            <div>
+              <div class="text-[11px] font-semibold text-slate-600 mb-1.5">미니멀 달력 위치 정렬 (A4 · A5)</div>
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold text-slate-400 w-6 flex-shrink-0">가로</span>
+                  <div class="grid grid-cols-3 gap-1.5 flex-1">
+                    <label class="text-center py-1.5 px-1 rounded-lg border border-slate-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+                      <input type="radio" name="minimalAlign" value="left" class="sr-only" />
+                      좌측
+                    </label>
+                    <label class="text-center py-1.5 px-1 rounded-lg border border-slate-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+                      <input type="radio" name="minimalAlign" value="center" checked class="sr-only" />
+                      중앙
+                    </label>
+                    <label class="text-center py-1.5 px-1 rounded-lg border border-slate-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+                      <input type="radio" name="minimalAlign" value="right" class="sr-only" />
+                      우측
+                    </label>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold text-slate-400 w-6 flex-shrink-0">세로</span>
+                  <div class="grid grid-cols-3 gap-1.5 flex-1">
+                    <label class="text-center py-1.5 px-1 rounded-lg border border-slate-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+                      <input type="radio" name="minimalVAlign" value="top" class="sr-only" />
+                      상단
+                    </label>
+                    <label class="text-center py-1.5 px-1 rounded-lg border border-slate-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+                      <input type="radio" name="minimalVAlign" value="middle" checked class="sr-only" />
+                      중앙
+                    </label>
+                    <label class="text-center py-1.5 px-1 rounded-lg border border-slate-200 bg-white cursor-pointer text-xs font-semibold has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+                      <input type="radio" name="minimalVAlign" value="bottom" class="sr-only" />
+                      하단
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <p id="minimal-align-hint" class="text-[10px] text-slate-500 mt-1.5 leading-snug">
+                남은 여백을 기준으로 좌·중앙·우, 상·중·하로 이동합니다.
+              </p>
+            </div>
+
+            <label class="flex items-center justify-between gap-2 cursor-pointer pt-2 border-t border-slate-200">
+              <div>
+                <div class="text-xs font-bold text-slate-900">인쇄 시 커팅선(모서리) 표시</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">재단 눈금을 출력하며, 종이 변·모서리에 붙은 쪽의 재단선은 자동 숨김 처리됩니다.</div>
+              </div>
+              <input type="checkbox" id="opt-minimal-cutline" class="w-4 h-4 accent-gray-900 rounded flex-shrink-0" />
+            </label>
           </div>
 
           <!-- 메모 영역 스타일 선택 (메모 결합 선택 시 표시) -->
@@ -1508,6 +1704,9 @@
       a5PrintCutLine: true,      // 인쇄 시 중앙 재단선(점선) 포함 여부
       layout: 'memo',       // 'full' | 'photo' | 'memo'
       cellMode: 'square',   // 'square' (1:1 정사각형) | 'rect' (용지 꽉 차는 직사각형)
+      minimalAlign: 'center',  // 'left' | 'center' | 'right' (A4 · A5 미니멀 기본 전용)
+      minimalVAlign: 'middle', // 'top' | 'middle' | 'bottom' (A4 · A5 미니멀 기본 전용)
+      minimalCutLine: false,   // A4 · A5 미니멀 기본 전용 모서리 커팅선 표시 여부
       memoStyle: 'grid',    // 'grid' | 'checklist' | 'goals-lined'
       memoLineGap: 7,       // 4 ~ 12 (mm), 체크리스트·줄노트 줄 간격
       showMemoGoals: true,  // 목표+줄노트 상단 MONTHLY GOALS 표시 여부
@@ -1629,6 +1828,13 @@
           if (!/^#[0-9a-fA-F]{6}$/.test(state.themeColor || '')) {
             state.themeColor = '#1f2937';
           }
+          if (!['left', 'center', 'right'].includes(state.minimalAlign)) {
+            state.minimalAlign = 'center';
+          }
+          if (!['top', 'middle', 'bottom'].includes(state.minimalVAlign)) {
+            state.minimalVAlign = 'middle';
+          }
+          state.minimalCutLine = Boolean(state.minimalCutLine);
         }
       } catch (e) {
         // 스토리지 사용 불가 또는 손상된 데이터 무시
@@ -1740,36 +1946,43 @@
       return `<div class="binding-guide ${printClass}" title="탁상용 스프링 타공 여백 가이드">${holes}</div>`;
     }
 
+    function buildMinimalCutGuideHTML() {
+      // 전체 점선 대신 네 모서리에만 직각 재단선(크롭 마크)을 실제 DOM 요소로 그려 인쇄 및 모바일 PDF 저장 모두 선명하게 출력
+      return `
+        <div class="minimal-cut-guide">
+          <span class="cut-tick cut-tl-h"></span>
+          <span class="cut-tick cut-tl-v"></span>
+          <span class="cut-tick cut-tr-h"></span>
+          <span class="cut-tick cut-tr-v"></span>
+          <span class="cut-tick cut-bl-h"></span>
+          <span class="cut-tick cut-bl-v"></span>
+          <span class="cut-tick cut-br-h"></span>
+          <span class="cut-tick cut-br-v"></span>
+          <div class="minimal-cut-label no-print">✂ 모서리 재단선</div>
+        </div>
+      `;
+    }
+
     function buildCoverPageHTML() {
       const spec = PAPER_SPECS[state.paper];
-      const paperClass = `paper-${state.paper} ${spec.isA5 ? 'is-a5' : ''} ${state.bindingMargin ? 'has-binding-margin' : ''}`;
-      const gridClass = `grid-${state.gridStyle}`;
+      const bindingGuideHTML = buildBindingGuideHTML(spec);
+      const sheetClasses = `calendar-sheet paper-${state.paper} ${spec.isA5 ? 'is-a5' : ''} ${state.bindingMargin ? 'has-binding-margin' : ''} grid-${state.gridStyle}`;
+      const titleSize = spec.isA5 ? '26pt' : '42pt';
+      const yearSize = spec.isA5 ? '58pt' : '96pt';
+      const subSize = spec.isA5 ? '10pt' : '14pt';
 
       return `
-        <section class="calendar-sheet ${paperClass} ${gridClass} justify-between items-center text-center">
-          ${buildBindingGuideHTML(spec)}
-          <div class="w-full flex justify-between items-center text-[10pt] font-semibold tracking-widest uppercase" style="color: var(--theme-color); opacity: 0.65;">
-            <span>EDITION ${state.year}</span>
-            <span>12 MONTHS</span>
+        <section class="${sheetClasses} items-center justify-center text-center" style="border-top: 8px solid var(--theme-color);">
+          ${bindingGuideHTML}
+          <div class="flex flex-col items-center justify-center gap-3 px-6">
+            <div class="tracking-[0.28em] font-bold text-gray-400 uppercase" style="font-size: ${spec.isA5 ? '7pt' : '9.5pt'};">ANNUAL PRINTABLE EDITION</div>
+            <div class="font-black leading-none tracking-tighter" style="font-family: 'Inter', sans-serif; font-size: ${yearSize}; color: var(--theme-color);">${state.year}</div>
+            <div class="w-16 h-1 rounded-full my-2" style="background-color: var(--theme-color);"></div>
+            <h2 class="cover-editable font-extrabold tracking-widest uppercase text-gray-900" contenteditable="true" data-cover-field="title" style="font-size: ${titleSize};" title="클릭하여 제목 수정">${escapeHtml(state.coverTitle)}</h2>
+            <p class="cover-editable font-medium text-gray-500" contenteditable="true" data-cover-field="subtitle" style="font-size: ${subSize};" title="클릭하여 부제 수정">${escapeHtml(state.coverSubtitle)}</p>
           </div>
-
-          <div class="flex flex-col items-center justify-center my-auto px-6">
-            <div class="w-16 h-1.5 rounded-full mb-6" style="background-color: var(--theme-color);"></div>
-            <div class="font-black tracking-tight leading-none" style="font-family: 'Inter', sans-serif; font-size: ${spec.isA5 ? '58pt' : '84pt'}; color: var(--theme-color);">
-              ${state.year}
-            </div>
-            <div contenteditable="true" data-cover-field="title" class="cover-editable font-extrabold tracking-[0.22em] uppercase mt-4" style="font-size: ${spec.isA5 ? '14pt' : '20pt'}; color: var(--theme-color);">
-              ${escapeHtml(state.coverTitle)}
-            </div>
-            <div contenteditable="true" data-cover-field="subtitle" class="cover-editable font-medium text-gray-500 mt-2" style="font-size: ${spec.isA5 ? '9.5pt' : '12.5pt'};">
-              ${escapeHtml(state.coverSubtitle)}
-            </div>
-          </div>
-
-          <div class="w-full pt-4 border-t border-gray-200 flex justify-between items-center text-[8pt] text-gray-400">
-            <span>JAN — DEC ${state.year}</span>
-            <span class="no-print text-[10px]">표지 제목·부제목을 클릭해 직접 수정할 수 있습니다</span>
-            <span>HANDMADE CALENDAR</span>
+          <div class="absolute bottom-6 left-0 right-0 text-center text-[10px] tracking-widest text-gray-400 uppercase" style="font-family: 'Inter', sans-serif;">
+            JAN — DEC ${state.year}
           </div>
         </section>
       `;
@@ -1792,11 +2005,13 @@
 
       const spec = PAPER_SPECS[state.paper];
       const isMinimal = state.layout === 'full';
+      const minimalAlignClass = isMinimal
+        ? `minimal-align-${state.minimalAlign || 'center'} minimal-valign-${state.minimalVAlign || 'middle'}`
+        : '';
       const cellModeClass = `cell-mode-${state.cellMode || 'square'}`;
-      const sheetClasses = `calendar-sheet paper-${state.paper} ${spec.isA5 ? 'is-a5' : ''} ${isMinimal ? 'is-minimal' : ''} ${state.bindingMargin ? 'has-binding-margin' : ''} grid-${state.gridStyle} ${cellModeClass}`;
+      const sheetClasses = `calendar-sheet paper-${state.paper} ${spec.isA5 ? 'is-a5' : ''} ${isMinimal ? 'is-minimal' : ''} ${minimalAlignClass} ${state.bindingMargin ? 'has-binding-margin' : ''} grid-${state.gridStyle} ${cellModeClass}`;
       const bindingGuideHTML = buildBindingGuideHTML(spec);
-
-      // 요일 헤더
+      const minimalCutGuideHTML = (isMinimal && state.minimalCutLine) ? buildMinimalCutGuideHTML() : '';
       const weekdays = state.startDay === 0
         ? [
             { label: 'SUN', kr: '일', type: 'sun' },
@@ -1983,13 +2198,13 @@
         } else if (state.layout === 'memo') {
           rightPanelHTML = buildMemoBox('flex-1 min-w-0 h-full');
         }
-
-        // 가로 미니멀 기본 선택 시 달력 컬럼을 페이지 중앙에 배치 (직사각형 모드는 전체 확장)
+        // 가로 미니멀 기본 선택 시 9방향(좌/중앙/우 × 상/중앙/하) 정렬 적용 (직사각형 모드는 전체 확장)
         if (isMinimal) {
           return `
-            <section class="${sheetClasses} items-center justify-center">
+            <section class="${sheetClasses}">
               ${bindingGuideHTML}
               <div class="cal-column is-minimal-col">
+                ${minimalCutGuideHTML}
                 ${monthHeaderHTML}
                 ${unifiedGridHTML}
               </div>
@@ -2025,7 +2240,8 @@
       return `
         <section class="${sheetClasses}">
           ${bindingGuideHTML}
-          <div class="cal-column-portrait ${isMinimal ? 'justify-center' : 'has-portrait-extra'}">
+          <div class="cal-column-portrait ${isMinimal ? 'is-minimal-col' : 'has-portrait-extra'}">
+            ${minimalCutGuideHTML}
             ${monthHeaderHTML}
             ${unifiedGridHTML}
             ${portraitExtraHTML}
@@ -2195,9 +2411,26 @@
           twoUpOptions.classList.toggle('hidden', !(isA5 && state.a5TwoUp));
         }
       }
-
-      const layoutRadio = document.querySelector(`input[name="layout"][value="${state.layout}"]`);
-      if (layoutRadio) layoutRadio.checked = true;
+      // 미니멀 기본 전용 정렬 · 모서리 재단선 패널 동기화 (A4 · A5 공통)
+      const minimalSection = document.getElementById('minimal-options-section');
+      const minimalAlignHint = document.getElementById('minimal-align-hint');
+      if (minimalSection) {
+        const showMinimalOpts = state.layout === 'full';
+        minimalSection.classList.toggle('hidden', !showMinimalOpts);
+        if (showMinimalOpts && minimalAlignHint) {
+          if (state.cellMode === 'rect') {
+            minimalAlignHint.textContent = '직사각형(꽉 차게) 모드에서는 달력이 용지 폭·높이를 가득 채우므로 모서리 재단선만 적용됩니다.';
+          } else if (state.paper === 'a4-landscape') {
+            minimalAlignHint.textContent = 'A4 가로 남은 여백(가로 약 9.7cm · 세로 1.2~3.8cm) 기준으로 자유롭게 배치됩니다.';
+          } else if (state.paper === 'a4-portrait') {
+            minimalAlignHint.textContent = 'A4 세로는 상·하 여백(약 9~11.8cm)이 커서 상단·하단 정렬 시 자르기 매우 편합니다.';
+          } else if (state.paper === 'a5-landscape') {
+            minimalAlignHint.textContent = 'A5 가로 남은 여백(가로 약 7cm · 세로 1~2.8cm) 기준으로 자유롭게 배치됩니다.';
+          } else {
+            minimalAlignHint.textContent = 'A5 세로는 상·하 여백(약 6.6~8.5cm)이 커서 상단·하단 정렬 시 자르기 매우 편합니다.';
+          }
+        }
+      }
 
       const memoSection = document.getElementById('memo-style-section');
       if (memoSection) {
@@ -2224,13 +2457,19 @@
 
       document.getElementById('opt-a5-twoup').checked = Boolean(state.a5TwoUp);
       const orderRadio = document.querySelector(`input[name="a5TwoUpOrder"][value="${state.a5TwoUpOrder || 'sequential'}"]`);
-      if (orderRadio) orderRadio.checked = true;
-      document.getElementById('opt-a5-cutline').checked = state.a5PrintCutLine !== false;
+      const layoutRadio = document.querySelector(`input[name="layout"][value="${state.layout}"]`);
+      if (layoutRadio) layoutRadio.checked = true;
 
       updateLayoutOptionsVisibility();
 
       const cellModeRadio = document.querySelector(`input[name="cellMode"][value="${state.cellMode || 'square'}"]`);
       if (cellModeRadio) cellModeRadio.checked = true;
+
+      const minimalAlignRadio = document.querySelector(`input[name="minimalAlign"][value="${state.minimalAlign || 'center'}"]`);
+      if (minimalAlignRadio) minimalAlignRadio.checked = true;
+      const minimalVAlignRadio = document.querySelector(`input[name="minimalVAlign"][value="${state.minimalVAlign || 'middle'}"]`);
+      if (minimalVAlignRadio) minimalVAlignRadio.checked = true;
+      document.getElementById('opt-minimal-cutline').checked = Boolean(state.minimalCutLine);
 
       const memoStyleRadio = document.querySelector(`input[name="memoStyle"][value="${state.memoStyle}"]`);
       if (memoStyleRadio) memoStyleRadio.checked = true;
@@ -2831,11 +3070,32 @@
       document.querySelectorAll('input[name="cellMode"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
           state.cellMode = e.target.value;
+          updateLayoutOptionsVisibility();
           renderAllPages();
         });
       });
 
-      // 메모 영역 스타일 선택
+      // 미니멀 기본 전용: 좌/중앙/우 + 상/중앙/하 정렬 및 모서리 커팅선 표시 (A4 · A5 공통)
+      document.querySelectorAll('input[name="minimalAlign"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.minimalAlign = e.target.value;
+          renderAllPages();
+        });
+      });
+
+      document.querySelectorAll('input[name="minimalVAlign"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.minimalVAlign = e.target.value;
+          renderAllPages();
+        });
+      });
+
+      document.getElementById('opt-minimal-cutline').addEventListener('change', (e) => {
+        state.minimalCutLine = e.target.checked;
+        renderAllPages();
+      });
+
+      // 메모 영역 스타일 / 줄 간격 / 목표 표시 여부
       document.querySelectorAll('input[name="memoStyle"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
           state.memoStyle = e.target.value;
@@ -2844,7 +3104,6 @@
         });
       });
 
-      // 체크리스트 · 줄노트 줄 간격 조절
       document.getElementById('input-memo-line-gap').addEventListener('input', (e) => {
         state.memoLineGap = parseFloat(e.target.value);
         document.getElementById('memo-line-gap-label').textContent = `${state.memoLineGap.toFixed(1)}mm`;
@@ -2852,7 +3111,6 @@
         saveState();
       });
 
-      // 월간 목표(GOALS) 영역 표시 토글
       document.getElementById('opt-memo-goals').addEventListener('change', (e) => {
         state.showMemoGoals = e.target.checked;
         renderAllPages();
