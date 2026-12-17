@@ -6,6 +6,9 @@
   <title>인쇄용 자작 달력 생성기</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF 직접 저장용 라이브러리 (모바일·공용, 비동기 로드) -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <!-- Google Fonts: Noto Sans KR & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -78,6 +81,20 @@
       --cell-size: 18.6mm;
     }
 
+    /* 미니멀 기본 선택 시 6주 기준 정사각형 셀 크기 최대화 */
+    .paper-a4-landscape.is-minimal {
+      --cell-size: 25.5mm;
+    }
+    .paper-a4-portrait.is-minimal {
+      --cell-size: 26.8mm;
+    }
+    .paper-a5-landscape.is-minimal {
+      --cell-size: 17.8mm;
+    }
+    .paper-a5-portrait.is-minimal {
+      --cell-size: 18.8mm;
+    }
+
     /* 탁상용 스프링(타공) 상단 여백 추가 모드 */
     .paper-a4-landscape.has-binding-margin,
     .paper-a4-portrait.has-binding-margin {
@@ -86,6 +103,12 @@
     .paper-a5-landscape.has-binding-margin,
     .paper-a5-portrait.has-binding-margin {
       padding-top: 15mm;
+    }
+    .paper-a4-landscape.is-minimal.has-binding-margin {
+      --cell-size: 24mm;
+    }
+    .paper-a5-landscape.is-minimal.has-binding-margin {
+      --cell-size: 16.5mm;
     }
 
     /* 상단 스프링 타공 가이드 오버레이 */
@@ -155,6 +178,122 @@
       flex-direction: column;
       transform-origin: top center;
       flex-shrink: 0;
+    }
+
+    /* ================= A5 2장 → A4 1장 모아찍기 (절단 인쇄 모드) ================= */
+    .nup-sheet {
+      background: #ffffff;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.08);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: top center;
+      flex-shrink: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    /* A5 세로 2장(148×2=296mm) -> A4 가로(297×209.6mm) 좌·우 배치 */
+    .nup-sheet.nup-a4-landscape {
+      width: 297mm;
+      height: 209.6mm;
+      flex-direction: row;
+    }
+    /* A5 가로 2장(147.6×2=295.2mm) -> A4 세로(210×296.6mm) 상·하 배치 */
+    .nup-sheet.nup-a4-portrait {
+      width: 210mm;
+      height: 296.6mm;
+      flex-direction: column;
+    }
+
+    .nup-slot {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .nup-a4-landscape .nup-slot {
+      width: 148mm;
+      height: 209.6mm;
+    }
+    .nup-a4-portrait .nup-slot {
+      width: 210mm;
+      height: 147.6mm;
+    }
+    .nup-slot .calendar-sheet {
+      box-shadow: none !important;
+      transform: none !important;
+      margin: 0 !important;
+    }
+    .nup-slot-empty {
+      background-color: #ffffff;
+    }
+
+    /* 중앙 재단선(점선) 및 가장자리 맞춤 눈금 */
+    .nup-cut-line {
+      position: absolute;
+      pointer-events: none;
+      z-index: 20;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .nup-cut-line.is-vertical {
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 0;
+      border-left: 1px dashed rgba(100, 116, 139, 0.55);
+      transform: translateX(-0.5px);
+    }
+    .nup-cut-line.is-horizontal {
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 0;
+      border-top: 1px dashed rgba(100, 116, 139, 0.55);
+      transform: translateY(-0.5px);
+    }
+    .nup-cut-line::before,
+    .nup-cut-line::after {
+      content: "";
+      position: absolute;
+      background-color: rgba(71, 85, 105, 0.75);
+    }
+    .nup-cut-line.is-vertical::before,
+    .nup-cut-line.is-vertical::after {
+      left: -0.5px;
+      width: 1px;
+      height: 4mm;
+    }
+    .nup-cut-line.is-vertical::before { top: 0; }
+    .nup-cut-line.is-vertical::after  { bottom: 0; }
+    .nup-cut-line.is-horizontal::before,
+    .nup-cut-line.is-horizontal::after {
+      top: -0.5px;
+      height: 1px;
+      width: 4mm;
+    }
+    .nup-cut-line.is-horizontal::before { left: 0; }
+    .nup-cut-line.is-horizontal::after  { right: 0; }
+
+    .nup-cut-label {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 21;
     }
 
     /* ================= 1. 통합 달력 그리드 (굵은 외곽선 + 진한 내부선 + 0px 오차 정렬) ================= */
@@ -260,6 +399,7 @@
     .cell-mode-rect .cal-column.is-minimal-col {
       width: 100%;
       flex: 1;
+      min-height: 0;
     }
     .cell-mode-rect .cal-column-portrait {
       width: 100%;
@@ -334,6 +474,20 @@
       background-image: none;
     }
 
+    /* PDF 직접 변환용 클론에서 가상 요소를 실제 DOM 오버레이로 대체할 때 사용 */
+    .pdf-hide-before::before,
+    .pdf-hide-before::after {
+      content: none !important;
+      background-image: none !important;
+    }
+    #pdf-render-stage {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 30;
+      pointer-events: none;
+    }
+
     /* 날짜 숫자 및 일정은 모눈(z-index: 0) 위에 선명하게 표시 */
     .day-top-row,
     .events-list {
@@ -343,7 +497,7 @@
 
     .day-top-row {
       display: flex;
-      align-items: baseline;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 2px;
       margin-bottom: 2px;
@@ -369,17 +523,26 @@
     }
 
     .holiday-label {
-      font-size: 6.8pt;
+      font-size: 6.4pt;
       font-weight: 600;
+      line-height: 1.15;
       color: var(--holiday-red);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      word-break: keep-all;
+      overflow-wrap: break-word;
       text-align: right;
       flex: 1;
+      min-width: 0;
+      padding-top: 1px;
+    }
+    .holiday-part {
+      display: inline-block;
+      white-space: nowrap;
     }
     .is-a5 .holiday-label {
-      font-size: 5.2pt;
+      font-size: 4.9pt;
+      line-height: 1.12;
+      padding-top: 0.5px;
     }
 
     .events-list {
@@ -664,6 +827,7 @@
     .memo-lined-area {
       flex: 1;
       min-height: 0;
+      overflow: hidden;
       background-image: repeating-linear-gradient(
         to bottom,
         transparent 0,
@@ -741,7 +905,8 @@
         break-after: auto;
       }
 
-      .calendar-sheet {
+      .calendar-sheet,
+      .nup-sheet {
         box-shadow: none !important;
         transform: none !important;
         margin: 0 !important;
@@ -760,7 +925,8 @@
         display: none !important;
       }
 
-      .binding-guide-no-print {
+      .binding-guide-no-print,
+      .nup-cut-no-print {
         display: none !important;
       }
 
@@ -832,16 +998,50 @@
               </div>
             </label>
           </div>
+
+          <!-- A5 전용: A4 용지 1장에 2장씩 모아찍기 옵션 -->
+          <div id="a5-twoup-section" class="hidden mt-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <div>
+                <div class="text-xs font-bold text-slate-900">A4 1장에 2개씩 출력 (잘라 쓰기)</div>
+                <div id="a5-twoup-desc" class="text-[10px] text-slate-500 mt-0.5">A5 2장을 A4 1장에 실물 크기로 배치합니다.</div>
+              </div>
+              <input type="checkbox" id="opt-a5-twoup" class="w-4 h-4 accent-gray-900 rounded flex-shrink-0" />
+            </label>
+
+            <div id="a5-twoup-options" class="hidden pt-2 border-t border-slate-200 space-y-2">
+              <div>
+                <div class="text-[11px] font-semibold text-slate-600 mb-1">배치 순서</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <label class="text-center py-1.5 px-1.5 rounded-lg border border-slate-200 bg-white cursor-pointer has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+                    <input type="radio" name="a5TwoUpOrder" value="sequential" checked class="sr-only" />
+                    <div class="text-[11px] font-bold">순서대로</div>
+                    <div class="text-[9.5px] opacity-75">1·2 / 3·4 / …</div>
+                  </label>
+                  <label class="text-center py-1.5 px-1.5 rounded-lg border border-slate-200 bg-white cursor-pointer has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 transition">
+                    <input type="radio" name="a5TwoUpOrder" value="stack" class="sr-only" />
+                    <div class="text-[11px] font-bold">겹쳐 자르기</div>
+                    <div class="text-[9.5px] opacity-75">1·7 / 2·8 / …</div>
+                  </label>
+                </div>
+              </div>
+
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-xs text-slate-700">인쇄 시 중앙 재단선(점선) 포함</span>
+                <input type="checkbox" id="opt-a5-cutline" checked class="w-3.5 h-3.5 accent-gray-900 rounded" />
+              </label>
+            </div>
+          </div>
         </div>
 
         <!-- 3. 레이아웃 스타일 -->
         <div>
           <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">레이아웃 스타일</label>
-          <div id="layout-options-grid" class="grid grid-cols-2 gap-2">
-            <label id="layout-minimal-label" class="hidden text-center p-2 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
+          <div id="layout-options-grid" class="grid grid-cols-3 gap-2">
+            <label id="layout-minimal-label" class="text-center p-2 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
               <input type="radio" name="layout" value="full" class="sr-only" />
               <div class="text-xs font-bold">미니멀 기본</div>
-              <div class="text-[10px] opacity-75 mt-0.5">A5 전용</div>
+              <div class="text-[10px] opacity-75 mt-0.5">달력 집중</div>
             </label>
             <label class="text-center p-2 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
               <input type="radio" name="layout" value="photo" class="sr-only" />
@@ -1069,16 +1269,24 @@
         </div>
       </div>
 
-      <!-- 하단 인쇄 버튼 및 안내 -->
-      <div class="p-4 border-t border-gray-200 bg-gray-50">
+      <!-- 하단 인쇄 / 모바일 PDF 직접 저장 버튼 및 안내 -->
+      <div class="p-4 border-t border-gray-200 bg-gray-50 space-y-2">
         <button type="button" id="btn-print" class="w-full py-3 px-4 bg-gray-900 hover:bg-black text-white font-bold text-sm rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/>
           </svg>
-          인쇄 / PDF 저장
+          인쇄 / PDF 저장 (PC 권장)
         </button>
-        <div class="mt-2 text-[11px] text-gray-500 leading-relaxed bg-white border border-gray-200 rounded-lg p-2">
-          <strong class="text-gray-700">💡 인쇄 팁:</strong> 인쇄 창에서 <strong>[여백: 없음]</strong> 및 <strong>[배경 그래픽: 켜기]</strong>를 선택하면 모눈과 색상이 그대로 출력됩니다.
+
+        <button type="button" id="btn-download-pdf" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-sm hover:shadow transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          모바일 PDF 직접 저장
+        </button>
+
+        <div class="text-[11px] text-gray-500 leading-relaxed bg-white border border-gray-200 rounded-lg p-2">
+          <strong class="text-gray-700">💡 인쇄·저장 팁:</strong> PC 실물 출력은 위 버튼에서 <strong>[여백: 없음] · [배경 그래픽: 켜기]</strong>로, 폰·태블릿은 아래 <strong>모바일 PDF 직접 저장</strong>을 이용하세요.
         </div>
       </div>
     </aside>
@@ -1086,18 +1294,28 @@
     <!-- ==================== 우측 WYSIWYG 미리보기 영역 ==================== -->
     <main id="preview-area" class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-auto">
       <!-- 상단 안내 및 줌 컨트롤 바 (인쇄 시 숨김) -->
-      <div class="no-print max-w-5xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-3 bg-white/90 backdrop-blur border border-gray-200 rounded-xl px-4 py-2.5 text-xs text-gray-600 shadow-sm sticky top-0 z-10">
-        <div class="flex items-center gap-2">
-          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span id="preview-spec-badge" class="font-bold text-gray-800">A4 가로 (297×210mm) · 12페이지</span>
+      <div class="no-print max-w-5xl mx-auto mb-5 flex flex-wrap items-center justify-between gap-2.5 bg-white/90 backdrop-blur border border-gray-200 rounded-xl px-4 py-2.5 text-xs text-gray-600 shadow-sm sticky top-0 z-10">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>
+          <span id="preview-spec-badge" class="font-bold text-gray-800 truncate">A4 가로 (297×210mm) · 12페이지</span>
         </div>
 
-        <!-- 줌 컨트롤 -->
-        <div class="flex items-center gap-1.5">
-          <button type="button" id="btn-zoom-out" class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 font-bold text-gray-700 flex items-center justify-center" title="축소">−</button>
-          <span id="zoom-level-badge" class="min-w-[46px] text-center font-mono font-bold text-gray-800">자동</span>
-          <button type="button" id="btn-zoom-in" class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 font-bold text-gray-700 flex items-center justify-center" title="확대">+</button>
-          <button type="button" id="btn-zoom-fit" class="px-2.5 h-7 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 font-semibold text-gray-700 text-[11px] ml-1">화면 맞춤</button>
+        <div class="flex items-center gap-2">
+          <!-- 모바일·태블릿에서 바로 누를 수 있는 빠른 PDF 저장 버튼 -->
+          <button type="button" id="btn-download-pdf-mobile" class="lg:hidden inline-flex items-center gap-1 px-2.5 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M5 20h14"/>
+            </svg>
+            PDF 저장
+          </button>
+
+          <!-- 줌 컨트롤 -->
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btn-zoom-out" class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 font-bold text-gray-700 flex items-center justify-center" title="축소">−</button>
+            <span id="zoom-level-badge" class="min-w-[46px] text-center font-mono font-bold text-gray-800">자동</span>
+            <button type="button" id="btn-zoom-in" class="w-7 h-7 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 font-bold text-gray-700 flex items-center justify-center" title="확대">+</button>
+            <button type="button" id="btn-zoom-fit" class="px-2.5 h-7 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 font-semibold text-gray-700 text-[11px] ml-1">화면 맞춤</button>
+          </div>
         </div>
       </div>
 
@@ -1105,6 +1323,65 @@
       <div id="calendar-pages-container" class="flex flex-col items-center"></div>
     </main>
   </div>
+
+  <!-- ==================== PDF 직접 생성 · 저장 모달 (인쇄 시 숨김) ==================== -->
+  <div id="pdf-modal" class="no-print fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <!-- 진행 중 화면 -->
+      <div id="pdf-modal-progress" class="p-6 text-center space-y-4">
+        <div class="w-11 h-11 mx-auto rounded-full border-4 border-emerald-100 border-t-emerald-600 animate-spin"></div>
+        <div>
+          <h3 class="font-extrabold text-gray-900 text-base">PDF 파일 만드는 중...</h3>
+          <p id="pdf-progress-text" class="text-xs text-gray-500 mt-1">준비하고 있습니다...</p>
+        </div>
+        <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+          <div id="pdf-progress-bar" class="h-full bg-emerald-600 rounded-full transition-all duration-200" style="width: 0%;"></div>
+        </div>
+        <p class="text-[11px] text-gray-400">잠시만 기다려 주세요. 창을 닫지 마세요.</p>
+        <button type="button" id="btn-pdf-cancel" class="w-full py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition">취소</button>
+      </div>
+
+      <!-- 완료 화면 -->
+      <div id="pdf-modal-done" class="hidden p-6 text-center space-y-4">
+        <div class="w-12 h-12 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-gray-900 text-base">PDF 생성이 완료되었습니다!</h3>
+          <p id="pdf-done-meta" class="text-xs text-gray-500 mt-1 break-all">calendar-2027.pdf</p>
+        </div>
+
+        <div id="pdf-inapp-warning" class="hidden text-left text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed">
+          <strong>안내:</strong> 카카오톡·네이버 등 앱 내부 브라우저에서는 다운로드가 제한될 수 있습니다. 버튼이 반응하지 않으면 아래 <strong>[PDF 열기]</strong>를 누르거나, 우측 메뉴에서 <strong>Safari/Chrome으로 열기</strong>를 이용하세요.
+        </div>
+
+        <div class="space-y-2">
+          <button type="button" id="btn-pdf-save-file" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            PDF 파일 다운로드
+          </button>
+          <button type="button" id="btn-pdf-share-file" class="hidden w-full py-2.5 rounded-xl bg-gray-900 hover:bg-black text-white text-sm font-bold transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+            </svg>
+            공유 / 파일 앱에 저장
+          </button>
+          <a id="btn-pdf-open-tab" href="#" target="_blank" rel="noopener" class="w-full py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition inline-flex items-center justify-center gap-1.5">
+            새 탭에서 PDF 열기 (미리보기)
+          </a>
+        </div>
+
+        <button type="button" id="btn-pdf-close" class="w-full py-2 text-xs font-semibold text-gray-500 hover:text-gray-800">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF 변환 시 오프스크린 대신 모달 뒤쪽 (0,0)에 클론을 렌더링하는 스테이지 -->
+  <div id="pdf-render-stage" class="no-print" aria-hidden="true"></div>
 
   <!-- ==================== 날짜 클릭 시 열리는 일정 편집 모달 (인쇄 시 숨김) ==================== -->
   <div id="day-modal" class="no-print fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
@@ -1149,6 +1426,7 @@
      * =========================================================================
      */
     const STORAGE_KEY = 'printable_calendar_state_v2';
+    const MM_TO_PX = 3.7795275591;
 
     // 2027년 대한민국 공식 공휴일 및 대체공휴일 7일 (MM-DD 키)
     const HOLIDAYS_2027 = {
@@ -1225,7 +1503,10 @@
     const state = {
       year: 2027,
       paper: 'a4-landscape',
-      layout: 'memo',       // A4: 'photo' | 'memo', A5: 'full' | 'photo' | 'memo'
+      a5TwoUp: false,            // A5 선택 시 A4 1장에 2개씩 배치 여부
+      a5TwoUpOrder: 'sequential',// 'sequential' (1·2, 3·4...) | 'stack' (1·7, 2·8...)
+      a5PrintCutLine: true,      // 인쇄 시 중앙 재단선(점선) 포함 여부
+      layout: 'memo',       // 'full' | 'photo' | 'memo'
       cellMode: 'square',   // 'square' (1:1 정사각형) | 'rect' (용지 꽉 차는 직사각형)
       memoStyle: 'grid',    // 'grid' | 'checklist' | 'goals-lined'
       memoLineGap: 7,       // 4 ~ 12 (mm), 체크리스트·줄노트 줄 간격
@@ -1252,12 +1533,57 @@
     let manualZoom = null; // null이면 화면 자동 맞춤, 숫자면 수동 배율 (예: 0.8, 1.0)
     let toastTimer = null;
 
+    // PDF 직접 생성 상태
+    let isGeneratingPdf = false;
+    let pdfCancelRequested = false;
+    let currentPdfBlobUrl = null;
+    let currentPdfFile = null;
+    let currentPdfFilename = '';
+
     /**
      * =========================================================================
      * 2. 로컬 저장소 & 유틸리티 함수
      * =========================================================================
      */
     const pad2 = (n) => String(n).padStart(2, '0');
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatHolidayLabel(name) {
+      const safeText = String(name ?? '');
+      const match = safeText.match(/^(.+?)(\([^)]+\))$/);
+      if (match) {
+        return `<span class="holiday-part">${escapeHtml(match[1].trim())}</span><wbr><span class="holiday-part">${escapeHtml(match[2])}</span>`;
+      }
+      return escapeHtml(safeText);
+    }
+
+    function hexToRgba(hex, alpha) {
+      let clean = (hex || '#1f2937').replace('#', '').trim();
+      if (clean.length === 3) {
+        clean = clean.split('').map(ch => ch + ch).join('');
+      }
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+        return `rgba(31, 41, 55, ${alpha})`;
+      }
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function getHolidaysForYear(year) {
+      if (!state.showHolidays) return {};
+      if (year === 2027) return { ...HOLIDAYS_2027 };
+      return { ...FIXED_SOLAR_HOLIDAYS };
+    }
 
     function showToast(message, isError = false) {
       const toast = document.getElementById('app-toast');
@@ -1268,7 +1594,7 @@
       toastTimer = setTimeout(() => {
         toast.classList.add('hidden');
         toast.classList.remove('flex');
-      }, 2800);
+      }, 3000);
     }
 
     function saveState() {
@@ -1286,37 +1612,67 @@
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          Object.assign(state, parsed, { monthPhotos: {} });
+          Object.assign(state, parsed);
+          state.monthPhotos = {};
+          if (!state.customEvents || typeof state.customEvents !== 'object') {
+            state.customEvents = {};
+          }
+          if (!state.monthPhotoSettings || typeof state.monthPhotoSettings !== 'object') {
+            state.monthPhotoSettings = {};
+          }
+          if (typeof state.year !== 'number' || isNaN(state.year)) {
+            state.year = 2027;
+          }
+          if (!PAPER_SPECS[state.paper]) {
+            state.paper = 'a4-landscape';
+          }
+          if (!/^#[0-9a-fA-F]{6}$/.test(state.themeColor || '')) {
+            state.themeColor = '#1f2937';
+          }
         }
       } catch (e) {
-        // 파싱 오류 시 기본 상태 유지
+        // 스토리지 사용 불가 또는 손상된 데이터 무시
       }
     }
 
-    function hexToRgba(hex, alpha) {
-      const clean = hex.replace('#', '');
-      if (clean.length !== 6) return `rgba(31, 41, 55, ${alpha})`;
-      const r = parseInt(clean.slice(0, 2), 16);
-      const g = parseInt(clean.slice(2, 4), 16);
-      const b = parseInt(clean.slice(4, 6), 16);
-      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    function isA5TwoUpActive() {
+      return PAPER_SPECS[state.paper].isA5 && Boolean(state.a5TwoUp);
     }
 
-    function getHolidaysForYear(year) {
-      if (!state.showHolidays) return {};
-      return year === 2027 ? HOLIDAYS_2027 : FIXED_SOLAR_HOLIDAYS;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    function getEffectivePrintSpec() {
+      const base = PAPER_SPECS[state.paper];
+      if (!isA5TwoUpActive()) {
+        return { ...base, isTwoUp: false, nupClass: '' };
+      }
+      // A5 세로 2장 -> A4 가로(좌·우) / A5 가로 2장 -> A4 세로(상·하)
+      if (state.paper === 'a5-portrait') {
+        return {
+          cssPage: 'A4 landscape',
+          widthMm: 297,
+          heightMm: 209.6,
+          label: 'A5 세로 ×2 → A4 가로 (297×210mm)',
+          isLandscape: true,
+          isA5: true,
+          isTwoUp: true,
+          nupClass: 'nup-a4-landscape',
+          cutClass: 'is-vertical'
+        };
+      }
+      return {
+        cssPage: 'A4 portrait',
+        widthMm: 210,
+        heightMm: 296.6,
+        label: 'A5 가로 ×2 → A4 세로 (210×297mm)',
+        isLandscape: false,
+        isA5: true,
+        isTwoUp: true,
+        nupClass: 'nup-a4-portrait',
+        cutClass: 'is-horizontal'
+      };
     }
 
     function updateDynamicPageStyle() {
-      const spec = PAPER_SPECS[state.paper];
+      const spec = getEffectivePrintSpec();
       const styleTag = document.getElementById('dynamic-page-style');
       styleTag.textContent = `@page { size: ${spec.cssPage}; margin: 0; }`;
     }
@@ -1390,34 +1746,32 @@
       const gridClass = `grid-${state.gridStyle}`;
 
       return `
-        <div class="page-preview-wrapper">
-          <section class="calendar-sheet ${paperClass} ${gridClass} justify-between items-center text-center">
-            ${buildBindingGuideHTML(spec)}
-            <div class="w-full flex justify-between items-center text-[10pt] font-semibold tracking-widest uppercase" style="color: var(--theme-color); opacity: 0.65;">
-              <span>EDITION ${state.year}</span>
-              <span>12 MONTHS</span>
-            </div>
+        <section class="calendar-sheet ${paperClass} ${gridClass} justify-between items-center text-center">
+          ${buildBindingGuideHTML(spec)}
+          <div class="w-full flex justify-between items-center text-[10pt] font-semibold tracking-widest uppercase" style="color: var(--theme-color); opacity: 0.65;">
+            <span>EDITION ${state.year}</span>
+            <span>12 MONTHS</span>
+          </div>
 
-            <div class="flex flex-col items-center justify-center my-auto px-6">
-              <div class="w-16 h-1.5 rounded-full mb-6" style="background-color: var(--theme-color);"></div>
-              <div class="font-black tracking-tight leading-none" style="font-family: 'Inter', sans-serif; font-size: ${spec.isA5 ? '58pt' : '84pt'}; color: var(--theme-color);">
-                ${state.year}
-              </div>
-              <div contenteditable="true" data-cover-field="title" class="cover-editable font-extrabold tracking-[0.22em] uppercase mt-4" style="font-size: ${spec.isA5 ? '14pt' : '20pt'}; color: var(--theme-color);">
-                ${escapeHtml(state.coverTitle)}
-              </div>
-              <div contenteditable="true" data-cover-field="subtitle" class="cover-editable font-medium text-gray-500 mt-2" style="font-size: ${spec.isA5 ? '9.5pt' : '12.5pt'};">
-                ${escapeHtml(state.coverSubtitle)}
-              </div>
+          <div class="flex flex-col items-center justify-center my-auto px-6">
+            <div class="w-16 h-1.5 rounded-full mb-6" style="background-color: var(--theme-color);"></div>
+            <div class="font-black tracking-tight leading-none" style="font-family: 'Inter', sans-serif; font-size: ${spec.isA5 ? '58pt' : '84pt'}; color: var(--theme-color);">
+              ${state.year}
             </div>
+            <div contenteditable="true" data-cover-field="title" class="cover-editable font-extrabold tracking-[0.22em] uppercase mt-4" style="font-size: ${spec.isA5 ? '14pt' : '20pt'}; color: var(--theme-color);">
+              ${escapeHtml(state.coverTitle)}
+            </div>
+            <div contenteditable="true" data-cover-field="subtitle" class="cover-editable font-medium text-gray-500 mt-2" style="font-size: ${spec.isA5 ? '9.5pt' : '12.5pt'};">
+              ${escapeHtml(state.coverSubtitle)}
+            </div>
+          </div>
 
-            <div class="w-full pt-4 border-t border-gray-200 flex justify-between items-center text-[8pt] text-gray-400">
-              <span>JAN — DEC ${state.year}</span>
-              <span class="no-print text-[10px]">표지 제목·부제목을 클릭해 직접 수정할 수 있습니다</span>
-              <span>HANDMADE CALENDAR</span>
-            </div>
-          </section>
-        </div>
+          <div class="w-full pt-4 border-t border-gray-200 flex justify-between items-center text-[8pt] text-gray-400">
+            <span>JAN — DEC ${state.year}</span>
+            <span class="no-print text-[10px]">표지 제목·부제목을 클릭해 직접 수정할 수 있습니다</span>
+            <span>HANDMADE CALENDAR</span>
+          </div>
+        </section>
       `;
     }
 
@@ -1437,9 +1791,9 @@
       const gridCellsTotal = weeksCount * 7;
 
       const spec = PAPER_SPECS[state.paper];
-      const isMinimal = state.layout === 'full' && spec.isA5;
+      const isMinimal = state.layout === 'full';
       const cellModeClass = `cell-mode-${state.cellMode || 'square'}`;
-      const sheetClasses = `calendar-sheet paper-${state.paper} ${spec.isA5 ? 'is-a5' : ''} ${state.bindingMargin ? 'has-binding-margin' : ''} grid-${state.gridStyle} ${cellModeClass}`;
+      const sheetClasses = `calendar-sheet paper-${state.paper} ${spec.isA5 ? 'is-a5' : ''} ${isMinimal ? 'is-minimal' : ''} ${state.bindingMargin ? 'has-binding-margin' : ''} grid-${state.gridStyle} ${cellModeClass}`;
       const bindingGuideHTML = buildBindingGuideHTML(spec);
 
       // 요일 헤더
@@ -1499,7 +1853,7 @@
           <div class="day-cell" data-date-key="${dateKey}" title="${year}년 ${monthNum}월 ${dayNum}일 (클릭하여 일정 추가)">
             <div class="day-top-row">
               <span class="${numClass}">${dayNum}</span>
-              ${holidayName ? `<span class="holiday-label" title="${escapeHtml(holidayName)}">${escapeHtml(holidayName)}</span>` : ''}
+              ${holidayName ? `<span class="holiday-label" title="${escapeHtml(holidayName)}">${formatHolidayLabel(holidayName)}</span>` : ''}
             </div>
             <div class="events-list">${eventsHTML}</div>
           </div>
@@ -1523,7 +1877,7 @@
       const buildPhotoBox = (extraClasses) => `
         <div class="photo-dropzone ${photoUrl ? 'has-image' : ''} ${extraClasses}" data-photo-month="${monthNum}" title="클릭하여 ${monthNum}월 사진 업로드">
           ${photoUrl
-            ? `<img src="${photoUrl}" alt="${monthNum}월 사진" style="${imgStyle}" />
+            ? `<img src="${photoUrl}" alt="${monthNum}월 사진" data-photo-month-img="${monthNum}" style="${imgStyle}" />
                <button type="button" class="photo-remove-btn no-print" data-remove-photo="${monthNum}" title="사진 삭제">&times;</button>
                <div class="photo-controls no-print" data-photo-ctrl-bar="1">
                  <div class="flex items-center gap-1">
@@ -1630,37 +1984,33 @@
           rightPanelHTML = buildMemoBox('flex-1 min-w-0 h-full');
         }
 
-        // A5 가로 미니멀 기본 선택 시 달력 컬럼을 페이지 중앙에 배치
+        // 가로 미니멀 기본 선택 시 달력 컬럼을 페이지 중앙에 배치 (직사각형 모드는 전체 확장)
         if (isMinimal) {
           return `
-            <div class="page-preview-wrapper">
-              <section class="${sheetClasses} items-center justify-center">
-                ${bindingGuideHTML}
-                <div class="cal-column is-minimal-col">
-                  ${monthHeaderHTML}
-                  ${unifiedGridHTML}
-                </div>
-              </section>
-            </div>
+            <section class="${sheetClasses} items-center justify-center">
+              ${bindingGuideHTML}
+              <div class="cal-column is-minimal-col">
+                ${monthHeaderHTML}
+                ${unifiedGridHTML}
+              </div>
+            </section>
           `;
         }
 
         // A4 가로 & A5 가로 (포토 / 메모): 좌측 달력 컬럼 + 우측 대형 포토/메모 패널
         return `
-          <div class="page-preview-wrapper">
-            <section class="${sheetClasses}">
-              ${bindingGuideHTML}
-              <div class="landscape-body flex flex-row ${spec.isA5 ? 'gap-3.5' : 'gap-5'} w-full items-stretch ${state.cellMode === 'rect' ? '' : 'my-auto'}">
-                <!-- 좌측: 월 헤더(상단 미니달력 포함) + 정사각형/직사각형 달력 (좌우 경계 100% 일치) -->
-                <div class="cal-column">
-                  ${monthHeaderHTML}
-                  ${unifiedGridHTML}
-                </div>
-                <!-- 우측: 남은 가로폭과 좌측 컬럼 전체 높이를 채우는 대형 포토/메모 -->
-                ${rightPanelHTML}
+          <section class="${sheetClasses}">
+            ${bindingGuideHTML}
+            <div class="landscape-body flex flex-row ${spec.isA5 ? 'gap-3.5' : 'gap-5'} w-full items-stretch ${state.cellMode === 'rect' ? '' : 'my-auto'}">
+              <!-- 좌측: 월 헤더(상단 미니달력 포함) + 정사각형/직사각형 달력 (좌우 경계 100% 일치) -->
+              <div class="cal-column">
+                ${monthHeaderHTML}
+                ${unifiedGridHTML}
               </div>
-            </section>
-          </div>
+              <!-- 우측: 남은 가로폭과 좌측 컬럼 전체 높이를 채우는 대형 포토/메모 -->
+              ${rightPanelHTML}
+            </div>
+          </section>
         `;
       }
 
@@ -1673,16 +2023,14 @@
       }
 
       return `
-        <div class="page-preview-wrapper">
-          <section class="${sheetClasses}">
-            ${bindingGuideHTML}
-            <div class="cal-column-portrait ${isMinimal ? 'justify-center' : 'has-portrait-extra'}">
-              ${monthHeaderHTML}
-              ${unifiedGridHTML}
-              ${portraitExtraHTML}
-            </div>
-          </section>
-        </div>
+        <section class="${sheetClasses}">
+          ${bindingGuideHTML}
+          <div class="cal-column-portrait ${isMinimal ? 'justify-center' : 'has-portrait-extra'}">
+            ${monthHeaderHTML}
+            ${unifiedGridHTML}
+            ${portraitExtraHTML}
+          </div>
+        </section>
       `;
     }
 
@@ -1691,26 +2039,75 @@
      * 5. 전체 미리보기 렌더링 & 줌 스케일링
      * =========================================================================
      */
+    function buildTwoUpPagesHTML(rawSheets, effectiveSpec) {
+      const sheetCount = Math.ceil(rawSheets.length / 2);
+      const cutPrintClass = state.a5PrintCutLine ? '' : 'nup-cut-no-print';
+      const cutGuideHTML = `
+        <div class="nup-cut-line ${effectiveSpec.cutClass} ${cutPrintClass}"></div>
+        <div class="nup-cut-label no-print">✂ 절단선</div>
+      `;
+
+      let html = '';
+      for (let i = 0; i < sheetCount; i++) {
+        // 겹쳐 자르기(stack): 반으로 자른 뒤 오른쪽 더미를 왼쪽 아래에 바로 포개면 순서 완성
+        const firstIdx = state.a5TwoUpOrder === 'stack' ? i : i * 2;
+        const secondIdx = state.a5TwoUpOrder === 'stack' ? i + sheetCount : i * 2 + 1;
+
+        const firstSheet = rawSheets[firstIdx];
+        const secondSheet = rawSheets[secondIdx] || null;
+
+        const firstSlotHTML = `<div class="nup-slot">${firstSheet}</div>`;
+        const secondSlotHTML = secondSheet
+          ? `<div class="nup-slot">${secondSheet}</div>`
+          : `<div class="nup-slot nup-slot-empty"><span class="no-print text-xs text-gray-300 font-medium">빈 여백 (홀수 페이지)</span></div>`;
+
+        html += `
+          <div class="page-preview-wrapper">
+            <div class="nup-sheet ${effectiveSpec.nupClass}">
+              ${firstSlotHTML}
+              ${secondSlotHTML}
+              ${cutGuideHTML}
+            </div>
+          </div>
+        `;
+      }
+      return html;
+    }
+
     function renderAllPages() {
       applyCssVariables();
       updateDynamicPageStyle();
 
       const container = document.getElementById('calendar-pages-container');
       const holidaysMap = getHolidaysForYear(state.year);
+      const effectiveSpec = getEffectivePrintSpec();
 
-      let html = '';
+      const rawSheets = [];
       if (state.includeCover) {
-        html += buildCoverPageHTML();
+        rawSheets.push(buildCoverPageHTML());
       }
       for (let m = 0; m < 12; m++) {
-        html += buildMonthPageHTML(m, holidaysMap);
+        rawSheets.push(buildMonthPageHTML(m, holidaysMap));
       }
-      container.innerHTML = html;
+
+      if (effectiveSpec.isTwoUp) {
+        container.innerHTML = buildTwoUpPagesHTML(rawSheets, effectiveSpec);
+      } else {
+        container.innerHTML = rawSheets
+          .map(sheetHTML => `<div class="page-preview-wrapper">${sheetHTML}</div>`)
+          .join('');
+      }
 
       // 배지 업데이트
-      const totalPages = state.includeCover ? 13 : 12;
-      document.getElementById('badge-page-count').textContent = `${totalPages}장`;
-      document.getElementById('preview-spec-badge').textContent = `${PAPER_SPECS[state.paper].label} · ${totalPages}페이지`;
+      const logicalPages = rawSheets.length;
+      if (effectiveSpec.isTwoUp) {
+        const printSheets = Math.ceil(logicalPages / 2);
+        document.getElementById('badge-page-count').textContent = `A4 ${printSheets}장`;
+        document.getElementById('preview-spec-badge').textContent = `${effectiveSpec.label} · 인쇄 ${printSheets}장 (달력 ${logicalPages}장)`;
+      } else {
+        document.getElementById('badge-page-count').textContent = `${logicalPages}장`;
+        document.getElementById('preview-spec-badge').textContent = `${effectiveSpec.label} · ${logicalPages}페이지`;
+      }
 
       // 연도 공휴일 안내 문구
       const noteEl = document.getElementById('holiday-year-note');
@@ -1731,19 +2128,18 @@
       if (!previewArea) return;
 
       const availableWidth = previewArea.clientWidth - 40;
-      const spec = PAPER_SPECS[state.paper];
-      const MM_TO_PX = 3.7795275591;
+      const spec = getEffectivePrintSpec();
       const pageWidthPx = spec.widthMm * MM_TO_PX;
       const pageHeightPx = spec.heightMm * MM_TO_PX;
 
       const autoScale = Math.min(1, Math.max(0.28, availableWidth / pageWidthPx));
       const scale = manualZoom !== null ? manualZoom : autoScale;
 
-      document.getElementById('zoom-level-badge').textContent =
-        manualZoom === null ? `${Math.round(scale * 100)}%` : `${Math.round(scale * 100)}%`;
+      document.getElementById('zoom-level-badge').textContent = `${Math.round(scale * 100)}%`;
 
       document.querySelectorAll('.page-preview-wrapper').forEach(wrapper => {
-        const sheet = wrapper.querySelector('.calendar-sheet');
+        // 중첩된 A5 시트가 이중 축소되지 않도록 바깥쪽 루트 시트만 스케일링
+        const sheet = wrapper.querySelector(':scope > .calendar-sheet, :scope > .nup-sheet');
         if (!sheet) return;
         sheet.style.transform = `scale(${scale})`;
         wrapper.style.height = `${pageHeightPx * scale}px`;
@@ -1783,19 +2179,20 @@
 
     function updateLayoutOptionsVisibility() {
       const isA5 = PAPER_SPECS[state.paper].isA5;
-      const minimalLabel = document.getElementById('layout-minimal-label');
-      const grid = document.getElementById('layout-options-grid');
 
-      if (isA5) {
-        minimalLabel.classList.remove('hidden');
-        grid.classList.remove('grid-cols-2');
-        grid.classList.add('grid-cols-3');
-      } else {
-        minimalLabel.classList.add('hidden');
-        grid.classList.remove('grid-cols-3');
-        grid.classList.add('grid-cols-2');
-        if (state.layout === 'full') {
-          state.layout = 'memo';
+      // A5 전용 모아찍기 패널 동기화
+      const twoUpSection = document.getElementById('a5-twoup-section');
+      const twoUpDesc = document.getElementById('a5-twoup-desc');
+      const twoUpOptions = document.getElementById('a5-twoup-options');
+      if (twoUpSection) {
+        twoUpSection.classList.toggle('hidden', !isA5);
+        if (isA5 && twoUpDesc) {
+          twoUpDesc.textContent = state.paper === 'a5-portrait'
+            ? 'A5 세로 2장을 A4 가로(297×210mm)에 좌·우로 배치합니다.'
+            : 'A5 가로 2장을 A4 세로(210×297mm)에 상·하로 배치합니다.';
+        }
+        if (twoUpOptions) {
+          twoUpOptions.classList.toggle('hidden', !(isA5 && state.a5TwoUp));
         }
       }
 
@@ -1824,6 +2221,11 @@
 
       const paperRadio = document.querySelector(`input[name="paper"][value="${state.paper}"]`);
       if (paperRadio) paperRadio.checked = true;
+
+      document.getElementById('opt-a5-twoup').checked = Boolean(state.a5TwoUp);
+      const orderRadio = document.querySelector(`input[name="a5TwoUpOrder"][value="${state.a5TwoUpOrder || 'sequential'}"]`);
+      if (orderRadio) orderRadio.checked = true;
+      document.getElementById('opt-a5-cutline').checked = state.a5PrintCutLine !== false;
 
       updateLayoutOptionsVisibility();
 
@@ -2036,7 +2438,339 @@
 
     /**
      * =========================================================================
-     * 8. 이벤트 리스너 바인딩
+     * 8. 모바일 · 공용 PDF 직접 생성 및 저장 (html2canvas + jsPDF)
+     * =========================================================================
+     */
+    function isInAppBrowser() {
+      const ua = navigator.userAgent || '';
+      return /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line|DaumApps/i.test(ua);
+    }
+
+    function buildPdfFilename(effectiveSpec) {
+      const suffix = effectiveSpec.isTwoUp
+        ? `${state.paper}-2up-a4`
+        : state.paper;
+      return `calendar-${state.year}-${suffix}.pdf`;
+    }
+
+    function revokeCurrentPdfUrl() {
+      if (currentPdfBlobUrl) {
+        URL.revokeObjectURL(currentPdfBlobUrl);
+        currentPdfBlobUrl = null;
+      }
+      currentPdfFile = null;
+      currentPdfFilename = '';
+    }
+
+    function closePdfModal() {
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.getElementById('pdf-render-stage').innerHTML = '';
+      revokeCurrentPdfUrl();
+    }
+
+    function formatBytesMB(bytes) {
+      if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    /**
+     * html2canvas는 object-fit: cover / transform: scale() 크롭을 왜곡할 수 있으므로
+     * 포토 영역 이미지를 동일 비율의 canvas로 직접 잘라 배치해 완벽하게 일치시킴
+     */
+    function createCroppedPhotoCanvas(origImg, photoCfg, targetW, targetH) {
+      const dpr = Math.min(2, Math.max(1, 1600 / Math.max(targetW, targetH, 1)));
+      const cw = Math.max(1, Math.round(targetW * dpr));
+      const ch = Math.max(1, Math.round(targetH * dpr));
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, 0, cw, ch);
+
+      const natW = origImg.naturalWidth || 1;
+      const natH = origImg.naturalHeight || 1;
+      const zoom = Math.max(1, (photoCfg.zoom || 100) / 100);
+      const anchorY = photoCfg.pos === 'top' ? 0 : photoCfg.pos === 'bottom' ? 1 : 0.5;
+
+      const coverScale = Math.max(cw / natW, ch / natH);
+      const drawW = natW * coverScale * zoom;
+      const drawH = natH * coverScale * zoom;
+      const dx = (cw - drawW) * 0.5;
+      const dy = (ch - drawH) * anchorY;
+
+      ctx.drawImage(origImg, dx, dy, drawW, drawH);
+      c.style.width = '100%';
+      c.style.height = '100%';
+      c.style.display = 'block';
+      return c;
+    }
+
+    /**
+     * 클론된 시트를 인쇄 품질에 맞게 정리하고 ::before 모눈/줄노트/재단 눈금을
+     * html2canvas가 100% 정확하게 그릴 수 있는 실제 DOM 요소로 변환
+     */
+    function prepareCloneForPdf(origSheet, pdfW, pdfH) {
+      const clone = origSheet.cloneNode(true);
+      clone.style.transform = 'none';
+      clone.style.boxShadow = 'none';
+      clone.style.margin = '0';
+      clone.style.borderRadius = '0';
+      clone.style.width = `${pdfW}mm`;
+      clone.style.height = `${pdfH}mm`;
+
+      // 화면 전용 요소 제거
+      clone.querySelectorAll('.no-print, .photo-remove-btn, .photo-controls, .photo-placeholder-text').forEach(el => el.remove());
+      if (!state.printBindingGuide) {
+        clone.querySelectorAll('.binding-guide-no-print').forEach(el => el.remove());
+      }
+      if (!state.a5PrintCutLine) {
+        clone.querySelectorAll('.nup-cut-no-print').forEach(el => el.remove());
+      }
+
+      // 빈 포토 박스는 인쇄 스타일과 동일하게 정리
+      clone.querySelectorAll('.photo-dropzone:not(.has-image)').forEach(box => {
+        box.style.border = '1px solid #e5e7eb';
+        box.style.backgroundColor = '#fafafa';
+      });
+
+      // 중앙 재단선 ::before / ::after 4mm 맞춤 눈금을 실제 div로 변환
+      clone.querySelectorAll('.nup-cut-line').forEach(line => {
+        line.classList.add('pdf-hide-before');
+        const isVert = line.classList.contains('is-vertical');
+        const tick1 = document.createElement('div');
+        const tick2 = document.createElement('div');
+        const tickBase = 'position:absolute; background-color:rgba(71,85,105,0.75); pointer-events:none;';
+        if (isVert) {
+          tick1.style.cssText = `${tickBase} top:0; left:-0.5px; width:1px; height:4mm;`;
+          tick2.style.cssText = `${tickBase} bottom:0; left:-0.5px; width:1px; height:4mm;`;
+        } else {
+          tick1.style.cssText = `${tickBase} left:0; top:-0.5px; height:1px; width:4mm;`;
+          tick2.style.cssText = `${tickBase} right:0; top:-0.5px; height:1px; width:4mm;`;
+        }
+        line.appendChild(tick1);
+        line.appendChild(tick2);
+      });
+
+      // 모눈(Graph Paper) 가상 요소를 실제 오버레이 div로 대체
+      if (state.gridStyle !== 'none') {
+        const gapPx = state.gridGap * MM_TO_PX;
+        const ratio = Math.max(0, Math.min(1, (state.gridOpacity - 10) / 90));
+        const alpha = (0.08 + ratio * 0.67).toFixed(3);
+        const gridColor = `rgba(30, 41, 59, ${alpha})`;
+
+        const bgStyle = state.gridStyle === 'dot'
+          ? `background-image: radial-gradient(circle, ${gridColor} 1.2px, transparent 1.2px); background-size: ${gapPx}px ${gapPx}px; background-position: 1.5px 1.5px;`
+          : `background-image: linear-gradient(to right, ${gridColor} 1px, transparent 1px), linear-gradient(to bottom, ${gridColor} 1px, transparent 1px); background-size: ${gapPx}px ${gapPx}px; background-position: -0.5px -0.5px;`;
+
+        const addGridOverlay = (el) => {
+          el.classList.add('pdf-hide-before');
+          const overlay = document.createElement('div');
+          overlay.style.cssText = `position:absolute; inset:0; pointer-events:none; z-index:0; ${bgStyle}`;
+          el.insertBefore(overlay, el.firstChild);
+        };
+
+        clone.querySelectorAll('.day-cell').forEach(addGridOverlay);
+        clone.querySelectorAll('.memo-panel.memo-style-grid .memo-body').forEach(addGridOverlay);
+      } else {
+        clone.querySelectorAll('.day-cell, .memo-body').forEach(el => el.classList.add('pdf-hide-before'));
+      }
+
+      // 줄노트(목표+줄노트) 영역을 선명한 개별 줄 div로 대체 (repeating-linear-gradient 오류 방지)
+      const origLinedAreas = origSheet.querySelectorAll('.memo-lined-area');
+      const cloneLinedAreas = clone.querySelectorAll('.memo-lined-area');
+      const lineGapPx = (Number(state.memoLineGap) || 7) * MM_TO_PX;
+
+      cloneLinedAreas.forEach((area, idx) => {
+        area.style.backgroundImage = 'none';
+        const origArea = origLinedAreas[idx];
+        const boxH = (origArea && origArea.offsetHeight) ? origArea.offsetHeight : 350;
+        const count = Math.max(1, Math.ceil(boxH / lineGapPx) + 2);
+        const frag = document.createDocumentFragment();
+        for (let r = 0; r < count; r++) {
+          const row = document.createElement('div');
+          row.style.cssText = `height:${lineGapPx}px; border-bottom:1px solid #cbd5e1; width:100%; flex-shrink:0;`;
+          frag.appendChild(row);
+        }
+        area.style.display = 'flex';
+        area.style.flexDirection = 'column';
+        area.appendChild(frag);
+      });
+
+      // 포토 달력 이미지 크롭 보정 (원본과 동일한 위치·확대 적용)
+      const origPhotos = origSheet.querySelectorAll('.photo-dropzone.has-image img');
+      const clonePhotos = clone.querySelectorAll('.photo-dropzone.has-image img');
+      clonePhotos.forEach((cImg, idx) => {
+        const oImg = origPhotos[idx];
+        if (!oImg || !oImg.complete || !oImg.naturalWidth) return;
+        const monthNum = parseInt(oImg.dataset.photoMonthImg, 10);
+        const cfg = state.monthPhotoSettings[monthNum] || { pos: 'center', zoom: 100 };
+        const box = oImg.parentElement;
+        const boxW = (box && box.offsetWidth) ? box.offsetWidth : 300;
+        const boxH = (box && box.offsetHeight) ? box.offsetHeight : 300;
+        const croppedCanvas = createCroppedPhotoCanvas(oImg, cfg, boxW, boxH);
+        cImg.replaceWith(croppedCanvas);
+      });
+
+      return clone;
+    }
+
+    async function generateAndOpenPdfModal() {
+      if (isGeneratingPdf) return;
+
+      if (typeof window.html2canvas !== 'function' || !window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
+        showToast('PDF 생성 도구를 불러오는 중이거나 인터넷 연결이 필요합니다. 잠시 후 다시 시도해 주세요.', true);
+        return;
+      }
+
+      const wrappers = Array.from(document.querySelectorAll('#calendar-pages-container .page-preview-wrapper'));
+      if (wrappers.length === 0) {
+        showToast('저장할 달력 페이지가 없습니다.', true);
+        return;
+      }
+
+      isGeneratingPdf = true;
+      pdfCancelRequested = false;
+      revokeCurrentPdfUrl();
+
+      const modal = document.getElementById('pdf-modal');
+      const progressPane = document.getElementById('pdf-modal-progress');
+      const donePane = document.getElementById('pdf-modal-done');
+      const progressText = document.getElementById('pdf-progress-text');
+      const progressBar = document.getElementById('pdf-progress-bar');
+      const stage = document.getElementById('pdf-render-stage');
+
+      // 모달 열기 & 스크롤 위치 저장 후 (0,0) 이동 (iOS Safari html2canvas 상단 여백 버그 방지)
+      const prevScrollX = window.scrollX;
+      const prevScrollY = window.scrollY;
+      progressPane.classList.remove('hidden');
+      donePane.classList.add('hidden');
+      progressBar.style.width = '0%';
+      progressText.textContent = `폰트 및 레이아웃 준비 중... (총 ${wrappers.length}페이지)`;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      window.scrollTo(0, 0);
+
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        await new Promise(r => setTimeout(r, 80));
+
+        const effectiveSpec = getEffectivePrintSpec();
+        const isA4 = effectiveSpec.cssPage.includes('A4');
+        const jsPdfFormat = isA4 ? 'a4' : 'a5';
+        const jsPdfOrientation = effectiveSpec.isLandscape ? 'landscape' : 'portrait';
+        const captureScale = isA4 ? 2 : 2.2; // iOS Safari 캔버스 메모리 제한 안전 범위 (~192 DPI)
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+          orientation: jsPdfOrientation,
+          unit: 'mm',
+          format: jsPdfFormat,
+          compress: true
+        });
+        const pdfW = doc.internal.pageSize.getWidth();
+        const pdfH = doc.internal.pageSize.getHeight();
+
+        for (let i = 0; i < wrappers.length; i++) {
+          if (pdfCancelRequested) {
+            throw new Error('PDF_CANCELLED');
+          }
+
+          progressText.textContent = `${i + 1} / ${wrappers.length} 페이지 변환 중...`;
+          progressBar.style.width = `${Math.round(((i + 0.15) / wrappers.length) * 100)}%`;
+
+          const origSheet = wrappers[i].querySelector(':scope > .calendar-sheet, :scope > .nup-sheet');
+          if (!origSheet) continue;
+
+          stage.innerHTML = '';
+          const clone = prepareCloneForPdf(origSheet, pdfW, pdfH);
+          stage.appendChild(clone);
+
+          // 레이아웃 계산 완료 대기
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+          const canvas = await window.html2canvas(clone, {
+            scale: captureScale,
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            allowTaint: false,
+            logging: false,
+            scrollX: 0,
+            scrollY: 0,
+            width: clone.offsetWidth,
+            height: clone.offsetHeight
+          });
+
+          const imgData = canvas.toDataURL('image/jpeg', 0.92);
+          if (i > 0) {
+            doc.addPage(jsPdfFormat, jsPdfOrientation);
+          }
+          doc.addImage(imgData, 'JPEG', 0, 0, pdfW, pdfH, undefined, 'FAST');
+
+          // 모바일 메모리 즉시 해제
+          canvas.width = 0;
+          canvas.height = 0;
+          stage.innerHTML = '';
+
+          progressBar.style.width = `${Math.round(((i + 1) / wrappers.length) * 100)}%`;
+          await new Promise(r => setTimeout(r, 30));
+        }
+
+        if (pdfCancelRequested) {
+          throw new Error('PDF_CANCELLED');
+        }
+
+        const pdfBlob = doc.output('blob');
+        currentPdfFilename = buildPdfFilename(effectiveSpec);
+        currentPdfBlobUrl = URL.createObjectURL(pdfBlob);
+
+        try {
+          currentPdfFile = new File([pdfBlob], currentPdfFilename, { type: 'application/pdf' });
+        } catch (e) {
+          currentPdfFile = null;
+        }
+
+        // 완료 화면 업데이트
+        document.getElementById('pdf-done-meta').textContent =
+          `${currentPdfFilename} · ${wrappers.length}페이지 · 약 ${formatBytesMB(pdfBlob.size)}`;
+        document.getElementById('btn-pdf-open-tab').href = currentPdfBlobUrl;
+
+        const shareBtn = document.getElementById('btn-pdf-share-file');
+        let canShareFiles = false;
+        if (currentPdfFile && typeof navigator.canShare === 'function') {
+          try {
+            canShareFiles = navigator.canShare({ files: [currentPdfFile] });
+          } catch (e) {
+            canShareFiles = false;
+          }
+        }
+        shareBtn.classList.toggle('hidden', !canShareFiles);
+        document.getElementById('pdf-inapp-warning').classList.toggle('hidden', !isInAppBrowser());
+
+        progressPane.classList.add('hidden');
+        donePane.classList.remove('hidden');
+      } catch (err) {
+        stage.innerHTML = '';
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        if (err && err.message === 'PDF_CANCELLED') {
+          showToast('PDF 저장을 취소했습니다.');
+        } else {
+          showToast('PDF 생성 중 오류가 발생했습니다. 브라우저를 새로고침 후 다시 시도해 주세요.', true);
+        }
+      } finally {
+        isGeneratingPdf = false;
+        window.scrollTo(prevScrollX, prevScrollY);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 9. 이벤트 리스너 바인딩
      * =========================================================================
      */
     function initEventListeners() {
@@ -2062,6 +2796,26 @@
           manualZoom = null; // 용지 변경 시 화면 자동 맞춤으로 리셋
           renderAllPages();
         });
+      });
+
+      // A5 전용: A4 1장에 2개씩 출력 옵션
+      document.getElementById('opt-a5-twoup').addEventListener('change', (e) => {
+        state.a5TwoUp = e.target.checked;
+        updateLayoutOptionsVisibility();
+        manualZoom = null; // 용지 방향/크기 변경 시 자동 맞춤 리셋
+        renderAllPages();
+      });
+
+      document.querySelectorAll('input[name="a5TwoUpOrder"]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          state.a5TwoUpOrder = e.target.value;
+          renderAllPages();
+        });
+      });
+
+      document.getElementById('opt-a5-cutline').addEventListener('change', (e) => {
+        state.a5PrintCutLine = e.target.checked;
+        renderAllPages();
       });
 
       // 레이아웃 선택
@@ -2323,9 +3077,42 @@
         deleteCustomEvent(activeModalKey, btn.dataset.modalDelId);
       });
 
-      // 인쇄 버튼
+      // 인쇄 버튼 (PC·정식 브라우저)
       document.getElementById('btn-print').addEventListener('click', () => {
         window.print();
+      });
+
+      // 모바일 PDF 직접 저장 버튼 (사이드바 + 모바일 상단 바)
+      document.getElementById('btn-download-pdf').addEventListener('click', generateAndOpenPdfModal);
+      document.getElementById('btn-download-pdf-mobile').addEventListener('click', generateAndOpenPdfModal);
+
+      // PDF 모달 내부 버튼
+      document.getElementById('btn-pdf-cancel').addEventListener('click', () => {
+        pdfCancelRequested = true;
+      });
+      document.getElementById('btn-pdf-close').addEventListener('click', closePdfModal);
+      document.getElementById('btn-pdf-save-file').addEventListener('click', () => {
+        if (!currentPdfBlobUrl) return;
+        const a = document.createElement('a');
+        a.href = currentPdfBlobUrl;
+        a.download = currentPdfFilename || `calendar-${state.year}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('PDF 파일 다운로드를 시작했습니다.');
+      });
+      document.getElementById('btn-pdf-share-file').addEventListener('click', async () => {
+        if (!currentPdfFile || typeof navigator.share !== 'function') return;
+        try {
+          await navigator.share({
+            files: [currentPdfFile],
+            title: currentPdfFilename
+          });
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            showToast('공유 창을 열 수 없습니다. [PDF 파일 다운로드]를 이용해 주세요.', true);
+          }
+        }
       });
 
       window.addEventListener('resize', updatePreviewScale);
